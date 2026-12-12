@@ -119,6 +119,16 @@ def test_add_yes_skips_the_prompt(home, monkeypatch):
     assert r.exit_code == 0 and "gammaco,ashby,gammaco" in home.read_text()
 
 
+def test_add_saves_tags_in_notes_and_list_shows_them(home, monkeypatch):
+    fake_boards(monkeypatch, {"gammaco": ok()})
+    url = "https://jobs.ashbyhq.com/gammaco"
+    runner.invoke(
+        cli.app, ["watch", "add", url, "--company", "Gamma", "--notes", "yc, S23", "--yes"]
+    )
+    assert home.read_text().endswith('Gamma,ashby,gammaco,"yc, S23"\n')  # comma safely quoted
+    assert "yc, S23" in runner.invoke(cli.app, ["watch", "list"]).output
+
+
 def test_check_reports_every_row_and_fails_on_missing_boards(home, monkeypatch):
     home.write_text(
         HEADER + "Gamma,ashby,gammaco,\nAcme,greenhouse,acme,\nNurix,greenhouse,nurix,\n"

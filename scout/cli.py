@@ -145,6 +145,7 @@ def watch_add(
     url: str,
     company: str = typer.Option("", help="Display name"),
     yes: bool = typer.Option(False, "--yes", help="Save without asking (still refuses bad boards)"),
+    notes: str = typer.Option("", help='Tags or notes, e.g. "yc" or "funded-2026-12"'),
 ) -> None:
     """Add a company from its careers URL (Greenhouse, Lever or Ashby), after checking the board.
 
@@ -173,7 +174,7 @@ def watch_add(
         typer.echo("Not added.")
         return
     with path.open("a", newline="") as f:
-        csv.writer(f).writerow([company or token, ats, token, ""])
+        csv.writer(f).writerow([company or token, ats, token, notes])
     typer.echo(f"Added {company or token} ({ats}: {token}).")
 
 
@@ -217,7 +218,7 @@ def watch_remove(token: str) -> None:
 @watch.command("list")
 def watch_list() -> None:
     for r in load_watchlist(load_config()):
-        typer.echo(f"{r['company']:<30} {r['ats']:<11} {r['token']}")
+        typer.echo(f"{r['company']:<30} {r['ats']:<11} {r['token']:<24} {r.get('notes') or ''}")
 
 
 @app.command()

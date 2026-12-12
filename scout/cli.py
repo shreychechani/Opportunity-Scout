@@ -15,6 +15,8 @@ from scout import pipeline, web
 from scout.config import Config, load_config, load_profile, load_watchlist, root
 from scout.deliver import make_channel
 from scout.llm import FakeLLM, Meter, make_llm
+from scout.sources import BoardCheck, check_board, detect_board
+from scout.sources import client as http_client
 from scout.store import Store
 
 app = typer.Typer(
@@ -122,11 +124,33 @@ def profile_build(
     )
 
 
-@watch.command("add")
-def watch_add(url: str, company: str = typer.Option("", help="Display name")) -> None:
-    """Add a company from its careers URL (Greenhouse, Lever or Ashby)."""
-    from scout.sources import detect_board
+def _status(chk: BoardCheck) -> str:
+    """OK, WARN (real board, nobody hiring today: keep it) or FAIL (broken board: remove it)."""
+    if not chk.problem:
+        return "OK"
+    return "WARN" if chk.problem == "no open jobs" else "FAIL"
 
+
+def _print_check(company: str, chk: BoardCheck) -> None:
+    status = _status(chk)
+    named = f" | board name: {chk.name}" if chk.name else ""
+    detail = chk.problem or f"{chk.count} open jobs"
+    typer.echo(f"{status:<4} {company:<22} {chk.ats}/{chk.token:<18} {detail}{named}")
+    for s in chk.samples:
+        typer.echo(f"       - {s}")
+
+
+@watch.command("add")
+def watch_add(
+    url: str,
+    company: str = typer.Option("", help="Display name"),
+    yes: bool = typer.Option(False, "--yes", help="Save without asking (still refuses bad boards)"),
+) -> None:
+    """Add a company from its careers URL (Greenhouse, Lever or Ashby), after checking the board.
+
+    The board is fetched once first, because a URL can point at a board that doesn't exist or
+    at a different company with the same name (greenhouse 'nurix' is a US biotech).
+    """
     cfg = load_config()
     found = detect_board(url)
     if not found:
@@ -139,9 +163,55 @@ def watch_add(url: str, company: str = typer.Option("", help="Display name")) ->
     if any(r["token"] == token for r in load_watchlist(cfg)):
         typer.echo(f"{token} is already on the watchlist.")
         return
+    with http_client() as c:
+        chk = check_board(c, ats, token)
+    _print_check(company or token, chk)
+    if chk.problem:  # a 404 or an empty board is never worth watching
+        typer.echo(f"Not added: {chk.problem}.")
+        raise typer.Exit(1)
+    if not yes and not typer.confirm(f"Add {company or token}?", default=False):
+        typer.echo("Not added.")
+        return
     with path.open("a", newline="") as f:
         csv.writer(f).writerow([company or token, ats, token, ""])
     typer.echo(f"Added {company or token} ({ats}: {token}).")
+
+
+@watch.command("check")
+def watch_check() -> None:
+    """Re-check every board on the watchlist. Reports only; remove rows with `watch remove`."""
+    rows = load_watchlist(load_config())
+    failed = 0
+    with http_client() as c:
+        for i, r in enumerate(rows):
+            if i:
+                time.sleep(0.3)  # be polite to the job boards' public APIs
+            chk = check_board(c, r["ats"], r["token"])
+            _print_check(r["company"], chk)
+            failed += _status(chk) == "FAIL"
+    typer.echo(f"{len(rows)} boards checked, {failed} failed.")
+    if failed:
+        raise typer.Exit(1)
+
+
+@watch.command("remove")
+def watch_remove(token: str) -> None:
+    """Remove the row with this token, keeping the header and comment lines."""
+    path = load_config().path("watchlist")
+    lines = path.read_text().splitlines(keepends=True) if path.exists() else []
+
+    def is_row(line: str) -> bool:
+        if not line.strip() or line.startswith("#"):
+            return False
+        cells = next(csv.reader([line]))
+        return len(cells) > 2 and cells[2] == token
+
+    kept = [ln for ln in lines if not is_row(ln)]
+    if len(kept) == len(lines):
+        typer.echo(f"{token} is not on the watchlist.")
+        raise typer.Exit(1)
+    path.write_text("".join(kept))
+    typer.echo(f"Removed {token}.")
 
 
 @watch.command("list")

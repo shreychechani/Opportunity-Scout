@@ -36,3 +36,19 @@ def fetch(c: httpx.Client, token: str, company: str) -> list[Job]:
     r = c.get(URL.format(token=token))
     r.raise_for_status()
     return parse(r.json(), company)
+
+
+BOARD_URL = "https://boards-api.greenhouse.io/v1/boards/{token}"
+
+
+def fetch_name(c: httpx.Client, token: str) -> str:
+    """The board's own company name, e.g. "Glance". Lever and Ashby have no such field.
+
+    Only used to help a human spot a wrong board, so any failure just returns "".
+    """
+    try:
+        r = c.get(BOARD_URL.format(token=token))
+        r.raise_for_status()
+        return str(r.json().get("name") or "")
+    except (httpx.HTTPError, ValueError):
+        return ""

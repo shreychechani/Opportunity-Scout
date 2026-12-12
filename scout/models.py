@@ -94,6 +94,7 @@ class Draft(BaseModel):
     message: str
     cited_evidence_ids: list[str] = Field(default_factory=list)
     company_fact: str = ""  # the specific thing about the company the hook refers to
+    style: str = ""  # which ask Scout assigned (steps.STYLES); set by code, never by the model
 
 
 class CriticResult(BaseModel):

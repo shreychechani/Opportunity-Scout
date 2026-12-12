@@ -200,6 +200,22 @@ DRAFT_SCHEMA = {
 }
 
 
+# Two ways to end a message, compared in January. Scout assigns them in rotation (see
+# next_style) instead of letting the model choose: a model would pick "demo" for some kinds of
+# jobs and "question" for others, and the comparison would then measure job types, not styles.
+STYLES = {
+    "demo-ask": "End by asking permission to send a 2-minute demo or a link to the closest "
+    "project. Nothing bigger: no call, no referral.",
+    "question-ask": "End with one specific question about their product or team that the "
+    "person can answer in a single line. No call, no demo, no request for a referral.",
+}
+
+
+def next_style(counts: dict[str, int]) -> str:
+    """The style used least so far; ties go to the first in STYLES. Keeps the two groups even."""
+    return min(STYLES, key=lambda s: (counts.get(s, 0), list(STYLES).index(s)))
+
+
 def draft(
     llm: LLM,
     model: str,
@@ -209,6 +225,7 @@ def draft(
     contact: Contact,
     examples: list[str],
     fix_notes: list[str] | None = None,
+    style: str = "demo-ask",
 ) -> tuple[Draft, float]:
     parts = [
         f"CANDIDATE PROFILE\n{profile_text(profile)}",
@@ -218,9 +235,12 @@ def draft(
     ]
     if examples:
         parts.append("EXAMPLES THAT GOT REPLIES\n" + "\n---\n".join(examples))
+    parts.append(f"ASK STYLE\n{STYLES[style]}")
     if fix_notes:
         parts.append("FIX THESE PROBLEMS FROM THE LAST DRAFT\n- " + "\n- ".join(fix_notes))
-    return _call(llm, model, "draft", "\n\n".join(parts), DRAFT_SCHEMA, "draft", Draft)
+    d, cost = _call(llm, model, "draft", "\n\n".join(parts), DRAFT_SCHEMA, "draft", Draft)
+    d.style = style
+    return d, cost
 
 
 def followup(llm: LLM, model: str, profile: Profile, job: Job, first: str) -> tuple[Draft, float]:

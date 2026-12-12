@@ -101,3 +101,40 @@ def test_edit_and_manual_add(cfg, profile):
     assert out.startswith("Added")
     pipeline.run(cfg, profile, store, llm, ch, lambda: ([], []), use_critic_model=False)
     assert "(added by you)" in ch.cards[-1].text  # manual roles skip the filters
+
+
+def test_styles_alternate_are_stored_and_reported(cfg, profile):
+    store, llm, ch = Store(":memory:"), FakeLLM(), Capture()
+    jobs = [fresh("A", "AI Engineer"), fresh("B", "ML Engineer")]
+    pipeline.run(cfg, profile, store, llm, ch, lambda: (jobs, []), use_critic_model=False)
+    styles = [store.latest_draft(c.pick_id)["style"] for c in ch.cards]
+    assert sorted(styles) == ["demo-ask", "question-ask"]
+
+    first = ch.cards[0].pick_id
+    act = lambda a, p=None: pipeline.handle_action(cfg, profile, store, llm, ch, first, a, p)  # noqa: E731
+    act("edited", "Hi, my own edit.")  # your edit stays in the same style bucket
+    assert store.latest_draft(first)["style"] == styles[0]
+
+    for c in ch.cards:
+        store.add_event(c.pick_id, "sent")
+    act("replied")
+    report = pipeline.weekly_report(store)
+    assert f"{styles[0]}: 1 sent, 1 replies (100%)" in report
+    assert f"{styles[1]}: 1 sent, 0 replies (0%)" in report
+
+
+def test_old_database_without_style_column_still_opens(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE drafts (id INTEGER PRIMARY KEY, pick_id INTEGER, kind TEXT, text TEXT,"
+        " cited TEXT, company_fact TEXT, critic_passed INTEGER, critic_notes TEXT, model TEXT,"
+        " cost_usd REAL, edited INTEGER DEFAULT 0, created_at TEXT)"
+    )
+    old.commit()
+    old.close()
+    store = Store(path)
+    cols = [r[1] for r in store.db.execute("PRAGMA table_info(drafts)")]
+    assert "style" in cols

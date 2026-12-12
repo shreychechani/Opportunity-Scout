@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS contacts (
 CREATE TABLE IF NOT EXISTS drafts (
   id INTEGER PRIMARY KEY, pick_id INTEGER, kind TEXT, text TEXT, cited TEXT,
   company_fact TEXT, critic_passed INTEGER, critic_notes TEXT, model TEXT,
-  cost_usd REAL, edited INTEGER DEFAULT 0, created_at TEXT
+  cost_usd REAL, edited INTEGER DEFAULT 0, created_at TEXT, style TEXT
 );
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, pick_id INTEGER, type TEXT, at TEXT
@@ -67,6 +67,14 @@ class Store:
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Add columns that newer versions need to a database made by an older version."""
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(drafts)")}
+        if "style" not in cols:
+            self.db.execute("ALTER TABLE drafts ADD COLUMN style TEXT")
+            self.db.commit()
 
     # ---- jobs -------------------------------------------------------------
     def add_job(self, job: Job) -> bool:
@@ -245,7 +253,8 @@ class Store:
     ) -> int:
         cur = self.db.execute(
             "INSERT INTO drafts (pick_id, kind, text, cited, company_fact, critic_passed,"
-            " critic_notes, model, cost_usd, edited, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " critic_notes, model, cost_usd, edited, created_at, style)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 pick_id,
                 kind,
@@ -258,10 +267,32 @@ class Store:
                 cost,
                 int(edited),
                 iso(now()),
+                d.style,
             ),
         )
         self.db.commit()
         return int(cur.lastrowid)
+
+    # Each pick's ask style is the style of its latest first-message draft.
+    _PICK_STYLE = (
+        "SELECT pick_id, style FROM drafts WHERE kind='first' AND style <> ''"
+        " AND id IN (SELECT MAX(id) FROM drafts WHERE kind='first' GROUP BY pick_id)"
+    )
+
+    def style_counts(self) -> dict[str, int]:
+        """How many picks got each ask style so far (used to keep the two groups even)."""
+        rows = self.db.execute(f"SELECT style, COUNT(*) FROM ({self._PICK_STYLE}) GROUP BY style")
+        return {r[0]: r[1] for r in rows}
+
+    def style_results(self) -> dict[str, tuple[int, int]]:
+        """All-time {style: (picks sent, picks that got a reply or interview)}."""
+        rows = self.db.execute(
+            f"SELECT d.style,"
+            " COUNT(DISTINCT CASE WHEN e.type='sent' THEN d.pick_id END),"
+            " COUNT(DISTINCT CASE WHEN e.type IN ('replied','interview') THEN d.pick_id END)"
+            f" FROM ({self._PICK_STYLE}) d JOIN events e ON e.pick_id = d.pick_id GROUP BY d.style"
+        )
+        return {r[0]: (r[1], r[2]) for r in rows}
 
     def latest_draft(self, pick_id: int, kind: str = "first") -> sqlite3.Row | None:
         return self.db.execute(

@@ -114,8 +114,15 @@ start by checking each one.
 - [ ] Test the contact finder on 10 real picks. Done: write down how many named the right
       person, and tighten `scout/prompts/contact.md` if fewer than 6 did.
 - [ ] Add 10 golden cases from real roles you judged by hand (5 good fits, 5 bad).
-- [ ] Add a `style` tag to drafts (for example `demo-ask` vs `question-ask`) and show it in
+- [x] Add a `style` tag to drafts (for example `demo-ask` vs `question-ask`) and show it in
       the weekly report, so January can compare two message styles.
+      (12 Dec 2026: Scout assigns `demo-ask` / `question-ask` in rotation (`steps.next_style`),
+      the drafter is told which one; `drafts.style` column (old databases migrate on open);
+      `scout report` shows reply rate per style; Track A writes a `style` column in
+      `data/tracker.csv`. 51 tests; `scout eval` 6/6 bands, 3/3 drafts pass.)
+      **What I learned:** for a fair comparison the program, not the model, must choose the
+      style: if the model chose, it would pick by job type, and I'd be comparing job types.
+      With ~15 messages per style the difference can still be luck, so read it as a hint.
 - [ ] Learning: add prompt caching (`cache_control`) to the profile block in scoring and
       measure the cost change in `runs`.
 - [ ] FR13: score with the Message Batches API (half price). Done: scoring cost per run

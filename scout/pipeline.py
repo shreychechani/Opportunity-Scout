@@ -132,11 +132,20 @@ def make_first_card(
         contact, _ = steps.find_contact(llm, cfg.llm.contact_model, job, fetch_page)
         store.save_contact(pid, contact)
     examples = store.example_messages()
-    d, cost = steps.draft(llm, cfg.llm.draft_model, profile, job, s, contact, examples)
+    style = steps.next_style(store.style_counts())  # rotate asks so January's comparison is fair
+    d, cost = steps.draft(llm, cfg.llm.draft_model, profile, job, s, contact, examples, style=style)
     verdict, ccost = steps.critique(llm, cfg.llm.critic_model, d, job, profile, use_critic_model)
     if not verdict.passed:  # one rewrite with the critic's notes
         d, cost2 = steps.draft(
-            llm, cfg.llm.draft_model, profile, job, s, contact, examples, verdict.problems
+            llm,
+            cfg.llm.draft_model,
+            profile,
+            job,
+            s,
+            contact,
+            examples,
+            verdict.problems,
+            style=style,
         )
         verdict, ccost2 = steps.critique(
             llm, cfg.llm.critic_model, d, job, profile, use_critic_model
@@ -236,7 +245,12 @@ def handle_action(
         store.save_draft(
             pid,
             kind,
-            Draft(message=payload or "", cited_evidence_ids=cited),
+            # keep the style, so your edit still counts for the style the pick was given
+            Draft(
+                message=payload or "",
+                cited_evidence_ids=cited,
+                style=(prev["style"] or "") if prev else "",
+            ),
             True,
             [],
             "you",
@@ -308,10 +322,21 @@ def weekly_report(store: Store, days: int = 7) -> str:
     ):
         missing.update(m.lower() for m in json.loads(r[0]))
     top = ", ".join(m for m, _ in missing.most_common(3)) or "none recorded"
+    by_style = store.style_results()
+    styles = (
+        " | ".join(
+            f"{st}: {sent} sent, {rep} replies ({100 * rep / sent:.0f}%)"
+            if sent
+            else f"{st}: 0 sent"
+            for st, (sent, rep) in sorted(by_style.items())
+        )
+        or "no styled messages sent yet"
+    )
     return (
         f"Last {days} days: {ev['shown']} picks shown, {ev['sent']} sent, "
         f"{ev['replied']} replies, {ev['interview']} interviews.\n"
         f"All-time reply rate: {rate} ({replied}/{sent}). Gate 1 is 15% over 30+ sent.\n"
+        f"By ask style (all-time): {styles}.\n"
         f"Pick precision: {precision}. Model cost: ${cost:.2f}.\n"
         f"Most common gaps: {top}. Pick one and build a small project that shows it."
     )

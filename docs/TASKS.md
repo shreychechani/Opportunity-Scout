@@ -48,7 +48,9 @@ start by checking each one.
       startups and remote AI companies until you have 80-150. Done: `scout watch list` shows them.
       (12 Dec 2026: `watch add` now fetches the board first, shows count + 3 samples, refuses
       404/empty boards and asks before saving; new `watch check` and `watch remove`. Boards
-      Scout can't read go in `data/manual_watch.csv`.)
+      Scout can't read go in `data/manual_watch.csv`. Rejected look-alike boards: greenhouse
+      `nurix` = Nurix Therapeutics, lever `hevo` = a power-electronics firm, lever `cred` =
+      lending ops only. Lever tokens are case-sensitive: `Sprinto`, not `sprinto`.)
 - [ ] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
       errors. Save one real response per ATS into `tests/fixtures/` and make the tests pass on it.
       Known gaps to check: Lever's docs do not list `createdAt`, and Greenhouse's list endpoint

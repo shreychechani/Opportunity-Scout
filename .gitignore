@@ -19,4 +19,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-data/watchlist_other.md
+data/manual_watch.csv

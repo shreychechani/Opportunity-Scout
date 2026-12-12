@@ -51,6 +51,25 @@ start by checking each one.
       Scout can't read go in `data/manual_watch.csv`. Rejected look-alike boards: greenhouse
       `nurix` = Nurix Therapeutics, lever `hevo` = a power-electronics firm, lever `cred` =
       lending ops only. Lever tokens are case-sensitive: `Sprinto`, not `sprinto`.)
+- [x] YC companies as a source (12 Dec 2026). YC's Terms of Use forbid scraping and its
+      robots.txt blocks `/companies?*`, so Scout never reads YC's site. Instead: HN's official
+      API (`/v0/jobstories`, and "(YC ..)" posts in Who-is-hiring), plus YC mentions inside
+      job descriptions from the public ATS APIs, plus companies the owner pastes after browsing
+      YC by hand. Result: 6 boards tagged `yc` (Bolna, Emergent, Deepgram, AiPrise, Firstwork,
+      Prodigal); the HN job posts gave none with India roles this month.
+      **What I learned:** "public" is not the same as "allowed": a page anyone can open can still
+      forbid robots in its terms, so check the terms and robots.txt before automating, and look
+      for an official API (HN has one) that gives the same signal legally.
+- [ ] Open question: `.claude/agents/contact-finder.md` allows fetching "its YC company page",
+      which YC's terms forbid for automated tools. Decide whether to remove that line.
+- [x] `/scout-funded` written (`.claude/commands/scout-funded.md`): weekly funding radar from
+      news search; adds Greenhouse/Lever/Ashby boards with `--notes funded-YYYY-MM`, other
+      systems to `data/manual_watch.csv`, drafts "congrats + proof + can I help" notes for
+      companies with no roles to `data/digests/funded-<date>.md`. Never sends.
+      **What I learned:** a slash command is just a prompt file Claude Code loads at start-up;
+      it only exists in sessions started inside this folder, and "weekly" means I run it each
+      Monday (or later schedule `claude -p "/scout-funded"` myself).
+- [ ] Run `/scout-funded` for the first time (needs a session started in this folder).
 - [ ] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
       errors. Save one real response per ATS into `tests/fixtures/` and make the tests pass on it.
       Known gaps to check: Lever's docs do not list `createdAt`, and Greenhouse's list endpoint

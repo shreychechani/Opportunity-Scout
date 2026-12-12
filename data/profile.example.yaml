@@ -1,0 +1,35 @@
+# Your profile. Every message Scout drafts can only use what is written here.
+# Rule: each `proof` line should be checkable by a stranger, ideally with a number.
+# Run `scout profile-build --resume resume.pdf --github <user>` for a first draft.
+name: Shrey
+headline: Final-year CS student building LLM systems (EY Tax Technology intern, Veloce AI)
+targets:
+  roles: [AI engineer intern, ML engineer intern, software engineer (AI), AI engineer]
+  locations: [Bengaluru, Pune, Remote]
+  start: 2027-01
+links:
+  github: https://github.com/shreychechani
+  linkedin: https://www.linkedin.com/in/shreychechani
+  portfolio: https://portfolio-client-red.vercel.app/
+skills: [Python, LLMs, RAG, LangGraph, evaluation, FastAPI, TypeScript, React]
+evidence:
+  - id: ev1
+    title: LLM cost optimisation framework for Taxmann.AI (EY internship)
+    proof: "TODO: what you measured, e.g. cost per query before and after, on how many queries"
+    link: ""
+    skills: [RAG, cost optimisation, evaluation]
+  - id: ev2
+    title: Reprompt, LLM pipeline migration and parity testing (Veloce AI)
+    proof: "TODO: what it does and one result"
+    link: ""
+    skills: [LLM pipelines, testing, Python]
+  - id: ev3
+    title: Ravel, a codebase intelligence tool for Python repos
+    proof: "TODO: call/import graph + reachability-based security triage; size of repos tested"
+    link: ""
+    skills: [static analysis, graphs, security]
+  - id: ev4
+    title: CareerPilot, a multi-agent job-hunt assistant
+    proof: "TODO: frameworks used and what it automates"
+    link: ""
+    skills: [LangGraph, CrewAI, MCP, agents]

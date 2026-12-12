@@ -1,0 +1,28 @@
+---
+description: Track A daily run inside Claude Code - collect, score, pick, find contacts, draft, check, and write today's digest
+argument-hint: "[number of picks, default 3]"
+---
+
+Run today's Opportunity Scout loop. Picks wanted: $ARGUMENTS (use 3 if this is blank).
+
+1. Run `uv run python scripts/export_candidates.py` (collects from the watchlist and HN,
+   removes duplicates and applies the hard filters; no model calls). It prints the path of
+   today's inbox file in `data/inbox/`.
+2. Delegate scoring to the **job-scorer** subagent in batches of 20 candidates. Collect all
+   scores.
+3. Pick the top roles by fit (minimum 60), at most one per company, skipping any company that
+   appears in `data/tracker.csv` in the last 30 days.
+4. For each pick, run the **contact-finder** subagent (picks can run in parallel).
+5. For each pick, run **outreach-drafter**, then **draft-critic**. If the critic fails it,
+   send the problems back to outreach-drafter once. If it fails again, keep it but mark
+   "needs your edit".
+6. Write `data/digests/<today>.md` with one section per pick: role and link, fit score,
+   why you fit, what's missing, contact (with source link and confidence), and the draft.
+7. Append one row per pick to `data/tracker.csv` (create it with the header
+   `date,company,title,url,contact,channel,fit,status,sent_on,outcome` if missing), with
+   status `drafted`.
+8. Finish with a 3-line summary: how many roles were seen, scored and picked, and the path of
+   the digest.
+
+Never send anything. The user edits and sends each message themselves, then updates
+`data/tracker.csv` (status `sent`, `sent_on` date) or runs `/scout-followups`.

@@ -1,0 +1,266 @@
+"""Command line: `scout --help` lists everything."""
+
+from __future__ import annotations
+
+import csv
+import os
+import shutil
+import time
+from pathlib import Path
+
+import typer
+import yaml
+
+from scout import pipeline, web
+from scout.config import Config, load_config, load_profile, load_watchlist, root
+from scout.deliver import make_channel
+from scout.llm import FakeLLM, Meter, make_llm
+from scout.store import Store
+
+app = typer.Typer(
+    help="Opportunity Scout: finds roles, names a contact, drafts. You send.", no_args_is_help=True
+)
+watch = typer.Typer(help="Manage the company watchlist.")
+app.add_typer(watch, name="watch")
+
+EVENTS = [
+    "sent",
+    "relevant",
+    "skipped",
+    "followed_up",
+    "replied",
+    "interview",
+    "rejected",
+    "ghosted",
+]
+
+
+def load_env() -> None:
+    """Read KEY=VALUE lines from .env without overriding real environment variables."""
+    env = root() / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"'))
+
+
+def check_prices(cfg: Config) -> None:
+    """Refuse to run a real model without a price: an unpriced model would make the spend
+    cap silently useless."""
+    if cfg.llm.provider == "openai_compat":
+        models = {cfg.llm.openai_model}
+    else:
+        models = {
+            cfg.llm.score_model,
+            cfg.llm.draft_model,
+            cfg.llm.critic_model,
+            cfg.llm.contact_model,
+        }
+    missing = sorted(m for m in models if m not in cfg.prices_per_million)
+    if missing:
+        raise typer.BadParameter(
+            f"No price for {', '.join(missing)} in data/config.yaml `prices_per_million`. "
+            "Add one (use 0 for a free model) so the daily budget cap works."
+        )
+
+
+def context(dry_run: bool = False, need_channel: bool = True):
+    load_env()
+    cfg = load_config()
+    if not dry_run and cfg.llm.provider != "fake":
+        check_prices(cfg)
+    meter = Meter(prices=cfg.prices_per_million, budget_usd=cfg.llm.daily_budget_usd)
+    llm = (
+        FakeLLM(meter)
+        if dry_run
+        else make_llm(cfg.llm.provider, meter, cfg.llm.openai_base_url, cfg.llm.openai_model)
+    )
+    name = "console" if dry_run or not need_channel else cfg.delivery.get("channel", "console")
+    return cfg, Store(cfg.path("db")), llm, make_channel(name)
+
+
+@app.command()
+def init() -> None:
+    """Create data/config.yaml, profile.yaml, watchlist.csv and .env from the examples."""
+    base = root()
+    pairs = [
+        ("data/config.example.yaml", "data/config.yaml"),
+        ("data/profile.example.yaml", "data/profile.yaml"),
+        ("data/watchlist.example.csv", "data/watchlist.csv"),
+        (".env.example", ".env"),
+    ]
+    for src, dst in pairs:
+        s, d = base / src, base / dst
+        if d.exists():
+            typer.echo(f"keep   {dst} (already exists)")
+        elif s.exists():
+            shutil.copy(s, d)
+            typer.echo(f"create {dst}")
+    typer.echo("Next: fill in data/profile.yaml and .env, then `scout watch add <careers-url>`.")
+
+
+@app.command("profile-build")
+def profile_build(
+    resume: Path = typer.Option(None, help="Path to your resume PDF"),
+    github: str = typer.Option("", help="Your GitHub username"),
+) -> None:
+    """Draft profile evidence from your resume and GitHub. Review the file afterwards."""
+    from scout import profile_builder
+
+    cfg, _, llm, _ = context(need_channel=False)
+    profile = load_profile(cfg)
+    new = profile_builder.build(
+        profile, llm, cfg.llm.score_model, resume, github, os.environ.get("GITHUB_TOKEN", "")
+    )
+    out = cfg.path("profile")
+    shutil.copy(out, out.with_suffix(".yaml.bak"))
+    out.write_text(yaml.safe_dump(new.model_dump(), sort_keys=False, allow_unicode=True))
+    typer.echo(
+        f"Wrote {out} ({len(new.evidence)} evidence items). Backup: profile.yaml.bak. "
+        "Now add a number to every `proof` line."
+    )
+
+
+@watch.command("add")
+def watch_add(url: str, company: str = typer.Option("", help="Display name")) -> None:
+    """Add a company from its careers URL (Greenhouse, Lever or Ashby)."""
+    from scout.sources import detect_board
+
+    cfg = load_config()
+    found = detect_board(url)
+    if not found:
+        typer.echo("Not a Greenhouse, Lever or Ashby board. Add its roles by hand: scout add <url>")
+        raise typer.Exit(1)
+    ats, token = found
+    path = cfg.path("watchlist")
+    if not path.exists():
+        path.write_text("company,ats,token,notes\n")
+    if any(r["token"] == token for r in load_watchlist(cfg)):
+        typer.echo(f"{token} is already on the watchlist.")
+        return
+    with path.open("a", newline="") as f:
+        csv.writer(f).writerow([company or token, ats, token, ""])
+    typer.echo(f"Added {company or token} ({ats}: {token}).")
+
+
+@watch.command("list")
+def watch_list() -> None:
+    for r in load_watchlist(load_config()):
+        typer.echo(f"{r['company']:<30} {r['ats']:<11} {r['token']}")
+
+
+@app.command()
+def collect() -> None:
+    """Fetch and store new roles without scoring them (handy for checking sources)."""
+    cfg, store, _, _ = context(dry_run=True)
+    jobs, errors = pipeline.collect_live(cfg)()
+    new = sum(store.add_job(j) for j in jobs)
+    typer.echo(f"{len(jobs)} roles fetched, {new} new.")
+    for e in errors:
+        typer.echo(f"  error: {e}")
+
+
+@app.command()
+def run(
+    dry_run: bool = typer.Option(False, help="Fake model + console; no keys needed"),
+    no_hn: bool = typer.Option(False, help="Skip the HN thread"),
+    no_critic_model: bool = typer.Option(False, help="Rule checks only"),
+) -> None:
+    """The daily run: process yesterday's taps, collect, score, pick, draft, deliver."""
+    cfg, store, llm, channel = context(dry_run)
+    act = _actions(cfg, store, llm, channel)
+    try:
+        taps = channel.process_updates(store, act)
+    except Exception as e:  # a Telegram hiccup must never cost you today's picks
+        typer.echo(f"could not read Telegram taps ({type(e).__name__}); continuing")
+        taps = 0
+    profile = load_profile(cfg)
+    summary = pipeline.run(
+        cfg,
+        profile,
+        store,
+        llm,
+        channel,
+        pipeline.collect_live(cfg, not no_hn),
+        fetch_page=None if dry_run else web.fetch_page,
+        use_critic_model=not (dry_run or no_critic_model),
+    )
+    n = pipeline.run_followups(cfg, profile, store, llm, channel)
+    typer.echo(
+        f"taps processed {taps} | seen {summary['jobs_seen']} | new {summary['new_jobs']} | "
+        f"scored {summary['candidates']} | picks {summary['picks']} | follow-ups {n} | "
+        f"cost ${summary['cost_usd']}"
+    )
+    if summary["errors"] != "[]":
+        typer.echo(f"errors: {summary['errors']}")
+
+
+@app.command()
+def bot(poll_seconds: int = 30) -> None:
+    """Keep listening for Telegram taps (run this on an always-on machine). Ctrl+C to stop."""
+    cfg, store, llm, channel = context()
+    act = _actions(cfg, store, llm, channel)
+    typer.echo("Listening for taps...")
+    backoff = 1
+    while True:
+        try:
+            channel.process_updates(store, act, timeout=poll_seconds)
+            backoff = 1
+        except Exception as e:  # network blips: wait a bit longer each time, then retry
+            typer.echo(f"poll failed ({type(e).__name__}); retrying in {backoff}s")
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 300)
+        time.sleep(1)
+
+
+@app.command()
+def add(url_or_text: str) -> None:
+    """Add a role you found yourself (LinkedIn or X post, a friend's tip)."""
+    cfg, store, llm, channel = context(dry_run=True)
+    typer.echo(_actions(cfg, store, llm, channel)(0, "add", url_or_text))
+
+
+@app.command()
+def mark(pick_id: int, event: str) -> None:
+    """Record what happened: sent, relevant, skipped, replied, interview, rejected..."""
+    if event not in EVENTS:
+        typer.echo(f"Unknown event. Use one of: {', '.join(EVENTS)}")
+        raise typer.Exit(1)
+    cfg, store, llm, channel = context(dry_run=True)
+    reply = _actions(cfg, store, llm, channel)(pick_id, event, None)
+    typer.echo(reply or f"#{pick_id}: {event}")
+    if reply:
+        raise typer.Exit(1)
+
+
+@app.command()
+def report(days: int = 7) -> None:
+    """Reply rate, pick precision, cost and your most common gaps."""
+    cfg = load_config()
+    typer.echo(pipeline.weekly_report(Store(cfg.path("db")), days))
+
+
+@app.command("eval")
+def eval_cmd(live: bool = typer.Option(False, help="Use the configured model")) -> None:
+    """Run the golden-set evaluation in evals/."""
+    from scout.evals import main
+
+    raise typer.Exit(main(live=live))
+
+
+def _actions(cfg: Config, store: Store, llm, channel):
+    profile_cache: dict = {}
+
+    def act(pid: int, action: str, payload: str | None):
+        if "p" not in profile_cache:
+            profile_cache["p"] = load_profile(cfg)
+        return pipeline.handle_action(
+            cfg, profile_cache["p"], store, llm, channel, pid, action, payload
+        )
+
+    return act
+
+
+if __name__ == "__main__":
+    app()

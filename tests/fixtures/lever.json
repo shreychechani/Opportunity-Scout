@@ -1,0 +1,9 @@
+[
+  {"id": "abc-1", "text": "Machine Learning Engineer, New Grad", "createdAt": 1765296000000,
+   "hostedUrl": "https://jobs.lever.co/betaco/abc-1", "workplaceType": "remote",
+   "categories": {"location": "India", "team": "ML", "commitment": "Full-time"},
+   "descriptionPlain": "Python, PyTorch and LLM evaluation. Email careers@betaco.dev with a project link."},
+  {"id": "abc-2", "text": "Account Executive", "createdAt": 1765296000000,
+   "hostedUrl": "https://jobs.lever.co/betaco/abc-2", "workplaceType": "onsite",
+   "categories": {"location": "London"}, "descriptionPlain": "Sales quota."}
+]

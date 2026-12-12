@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+data/scout.db
+data/config.yaml
+data/profile.yaml
+data/profile.yaml.bak
+data/watchlist.csv
+data/tracker.csv
+data/digests/
+# Also generated, personal or noisy (added 12 Dec 2026):
+data/scout.db-*
+data/inbox/
+data/examples.md
+data/cron.log
+.DS_Store
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

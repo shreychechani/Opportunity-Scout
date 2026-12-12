@@ -1,0 +1,43 @@
+# Opportunity Scout settings. Copy to data/config.yaml (`scout init` does this).
+timezone: Asia/Kolkata
+picks_per_day: 3          # how many cards each morning
+max_picks_per_day: 5      # hard cap, even on a good day
+min_fit: 60               # roles scoring below this are never shown
+max_scored_per_run: 60    # caps model spend per run
+company_cooldown_days: 30 # don't pitch the same company twice in this window
+followup_after_days: 5
+ghost_after_days: 14
+
+filters:                  # cheap rules, applied before any model call
+  max_age_days: 7
+  include_keywords: [ai, ml, machine learning, llm, genai, agent, rag, nlp, data, software,
+                     backend, full stack, python, intern, new grad, graduate, fresher]
+  exclude_keywords: [senior, sr., staff, principal, lead, manager, director, head of,
+                     architect, "5+ years", "6+ years", "7+ years", "8+ years", "10+ years"]
+  locations_allow: [india, bengaluru, bangalore, pune, gurugram, gurgaon, hyderabad, jaipur,
+                    noida, delhi, mumbai, chennai, remote, anywhere, apac, asia, worldwide]
+  require_location_match: true
+
+llm:
+  provider: anthropic     # anthropic | openai_compat | fake
+  score_model: claude-haiku-5-5
+  draft_model: claude-sonnet-5-5   # switch to claude-haiku-5-5 to cut cost about 3x
+  critic_model: claude-haiku-5-5
+  contact_model: claude-haiku-5-5
+  daily_budget_usd: 0.25
+  openai_base_url: ""     # for provider: openai_compat
+  openai_model: ""
+
+# USD per million tokens. Check https://platform.claude.com/docs/en/about-claude/pricing
+prices_per_million:
+  claude-haiku-5-5: {input: 0.10, output: 0.50}
+  claude-sonnet-5-5: {input: 2.00, output: 10.00}
+  claude-opus-5-5: {input: 4.00, output: 20.00}
+
+delivery:
+  channel: telegram       # telegram | console
+
+paths:
+  db: data/scout.db
+  profile: data/profile.yaml
+  watchlist: data/watchlist.csv

@@ -1,0 +1,5 @@
+company,ats,token,notes
+# Add companies with: scout watch add <careers-page-url>
+# It detects Greenhouse (job-boards.greenhouse.io/<token>), Lever (jobs.lever.co/<token>)
+# and Ashby (jobs.ashbyhq.com/<token>) from the URL. Lines starting with # are ignored.
+# Aim for 80-150 companies: Indian AI startups, recently funded companies, remote AI companies.

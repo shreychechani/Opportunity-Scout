@@ -1,0 +1,39 @@
+# Optional: run Scout every morning on GitHub Actions instead of your laptop.
+# 01:15 UTC = 06:45 IST. Add ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as
+# repository secrets, and commit data/config.yaml, data/profile.yaml and data/watchlist.csv
+# ONLY if the repository is private (they hold personal details).
+# The SQLite file is kept between runs with the Actions cache. Button taps from Telegram are
+# read at the start of each run, so no always-on server is needed.
+name: scout-daily
+on:
+  schedule:
+    - cron: "15 1 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/scout.db
+          key: scout-db-${{ github.run_id }}
+          restore-keys: scout-db-
+      - run: uv sync
+      - run: uv run pytest -q
+      - name: Daily run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: uv run scout run
+      - name: Save database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/scout.db
+          key: scout-db-${{ github.run_id }}

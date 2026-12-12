@@ -1,0 +1,87 @@
+# Tasks
+
+Work top to bottom. Each task says what "done" means. Under each finished task, add one line:
+**What I learned:** the key idea in your own words. `/build-next-task` does this for you.
+
+## Already in the kit (working, tested offline)
+
+- [x] Models, config loading, SQLite store with events (`scout/models.py`, `config.py`, `store.py`)
+- [x] Greenhouse, Lever, Ashby and HN adapters with fixture tests (`scout/sources/`)
+- [x] Hard filters (`scout/filters.py`)
+- [x] LLM gateway with Anthropic, OpenAI-compatible and fake providers, token meter and budget cap
+- [x] Score, pick, contact (posting fallback + bounded agent), draft, critic, follow-up (`scout/steps.py`)
+- [x] Daily run, follow-ups, button handling, weekly report (`scout/pipeline.py`)
+- [x] Telegram cards and polling; console fallback (`scout/deliver.py`)
+- [x] CLI: init, profile-build, watch add/list, collect, run, bot, add, mark, report, eval
+- [x] Golden-set eval harness (`scout/evals.py`, `evals/golden.jsonl`)
+- [x] Claude Code setup: CLAUDE.md, subagents, commands, skills, hooks, MCP config
+- [x] Failure-path hardening from a code review: per-pick errors, budget mid-run, Telegram
+      retries, grounded contacts, safe fetch tool, unpriced-model check (`tests/test_robustness.py`)
+
+None of the live paths (real job boards, Anthropic API, Telegram, GitHub API) were run when
+the kit was built, because the build machine had no network access to them. Phase 0 and 1
+start by checking each one.
+
+## Phase 0: Track A in Claude Code (13-19 Dec)
+
+- [x] Install `uv`, run `uv sync`, then `uv run pytest -q`. Done: all tests pass.
+      (12 Dec 2026: uv 0.13.10, Python 3.14.7 in `.venv`; 31 passed in 0.2 s; ruff clean.)
+      **What I learned:** `uv sync` builds a private `.venv` from the exact versions pinned in
+      `uv.lock`, so my machine runs the same libraries the kit was built with. The tests pass
+      with no network or API key because each adapter's `parse()` reads saved JSON from
+      `tests/fixtures/` and the model is a fake, which means these tests don't yet prove the
+      live job-board APIs work. That's step 4.
+- [ ] `uv run scout init`. Fill in `data/profile.yaml`: every `proof` line gets something a
+      stranger can check, ideally a number. Done: no "TODO" left.
+- [ ] Build the watchlist with `uv run scout watch add <careers-url>`. Start with companies
+      you already pitched (CodeRabbit, Sarvam, AuxoAI, Simplismart...) and add Indian AI
+      startups and remote AI companies until you have 80-150. Done: `scout watch list` shows them.
+- [ ] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
+      errors. Save one real response per ATS into `tests/fixtures/` and make the tests pass on it.
+      Known gaps to check: Lever's docs do not list `createdAt`, and Greenhouse's list endpoint
+      may omit `first_published` and `company_name`; the parsers fall back when they are missing.
+- [ ] Run `/scout-daily` in Claude Code each morning for 5 days. Send the messages you like
+      yourself, and update `data/tracker.csv`. Done: 5 digests in `data/digests/`.
+- [ ] Learning check: in your own words, explain why the filter step runs before any model call.
+
+## Phase 1: Python MVP (15-31 Dec)
+
+- [ ] Get an Anthropic API key, set a monthly spend limit in the Console, and put the key in
+      `.env`. Done: `uv run scout eval --live` runs.
+- [ ] Tune prompts until `scout eval --live` gives 6/6 score bands and >= 80% drafts passing.
+      Done: numbers written under this task.
+- [ ] Create a Telegram bot with @BotFather, get your chat id, put both in `.env`, and set
+      `delivery.channel: telegram`. Done: `uv run scout run` sends a card and a Sent tap is
+      recorded at the next run (or while `uv run scout bot` runs).
+- [ ] `uv run scout profile-build --resume resume.pdf --github shreychechani`, then edit the
+      result by hand. Done: 6-10 evidence items with numbers.
+- [ ] Schedule the daily run. Laptop (Linux/macOS, timezone IST):
+      `45 6 * * * cd ~/opportunity-scout && ~/.local/bin/uv run scout run >> data/cron.log 2>&1`
+      (Windows: Task Scheduler running the same command). Or use
+      `.github/workflows/daily.yml` in a **private** repo (check the action versions first).
+      Done: 3 mornings in a row without you starting it.
+- [ ] Test the contact finder on 10 real picks. Done: write down how many named the right
+      person, and tighten `scout/prompts/contact.md` if fewer than 6 did.
+- [ ] Add 10 golden cases from real roles you judged by hand (5 good fits, 5 bad).
+- [ ] Add a `style` tag to drafts (for example `demo-ask` vs `question-ask`) and show it in
+      the weekly report, so January can compare two message styles.
+- [ ] Learning: add prompt caching (`cache_control`) to the profile block in scoring and
+      measure the cost change in `runs`.
+- [ ] FR13: score with the Message Batches API (half price). Done: scoring cost per run
+      roughly halves.
+
+## Phase 2: Run and measure (January 2027)
+
+- [ ] Use Scout every morning. Aim for 8-10 sent messages a week.
+- [ ] Run `/scout-weekly-review` every Sunday. Done: 4 reviews.
+- [ ] Gate 1 decision on 31 Jan: reply rate >= 15% over 30+ messages? Write the numbers and
+      the decision here.
+
+## Phase 3: Ten students, free (February 2027, only if Gate 1 passes)
+
+- [ ] Multi-user: one folder per user (`users/<name>/` with profile, watchlist, db).
+- [ ] Onboarding from a public GitHub profile alone, with resume optional.
+- [ ] Same-opening cap: at most 3 users get the same role on the same day.
+- [ ] `scout delete-me`: removes a user's folder and data.
+- [ ] A one-page privacy note: what is stored, where, and who sees it.
+- [ ] Gate 2: at least 3 of 10 students get a reply and say they would pay.

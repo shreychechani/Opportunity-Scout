@@ -43,7 +43,7 @@ start by checking each one.
       or wrong proof line becomes a vague or wrong message to a stranger. Numbers copied with
       their limits ("on 2 labelled repos", "synthetic data") survive a hiring engineer
       checking the repo.
-- [ ] Build the watchlist with `uv run scout watch add <careers-url>`. Start with companies
+- [x] Build the watchlist with `uv run scout watch add <careers-url>`. Start with companies
       you already pitched (CodeRabbit, Sarvam, AuxoAI, Simplismart...) and add Indian AI
       startups and remote AI companies until you have 80-150. Done: `scout watch list` shows them.
       (12 Dec 2026: `watch add` now fetches the board first, shows count + 3 samples, refuses
@@ -51,6 +51,11 @@ start by checking each one.
       Scout can't read go in `data/manual_watch.csv`. Rejected look-alike boards: greenhouse
       `nurix` = Nurix Therapeutics, lever `hevo` = a power-electronics firm, lever `cred` =
       lending ops only. Lever tokens are case-sensitive: `Sprinto`, not `sprinto`.)
+      Result: 77 validated boards (just under the 80 target; more come weekly from
+      `/scout-funded`), 24 companies in `data/manual_watch.csv`.
+      **What I learned:** a board token is a guess until you fetch it: names collide (nurix,
+      hevo), tokens can be case-sensitive (Lever), and "Remote" on a posting usually means
+      US-only, so check the locations, not just the job count.
 - [x] YC companies as a source (12 Dec 2026). YC's Terms of Use forbid scraping and its
       robots.txt blocks `/companies?*`, so Scout never reads YC's site. Instead: HN's official
       API (`/v0/jobstories`, and "(YC ..)" posts in Who-is-hiring), plus YC mentions inside
@@ -70,10 +75,22 @@ start by checking each one.
       it only exists in sessions started inside this folder, and "weekly" means I run it each
       Monday (or later schedule `claude -p "/scout-funded"` myself).
 - [ ] Run `/scout-funded` for the first time (needs a session started in this folder).
-- [ ] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
+- [x] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
       errors. Save one real response per ATS into `tests/fixtures/` and make the tests pass on it.
       Known gaps to check: Lever's docs do not list `createdAt`, and Greenhouse's list endpoint
       may omit `first_published` and `company_name`; the parsers fall back when they are missing.
+      (12 Dec 2026: first live run, 0 adapter errors: 77 boards + HN, 4,130 roles in ~45 s;
+      a rerun adds 0 duplicates. All three "known gaps" were fine live: every Lever job had
+      `createdAt`, every Greenhouse job `first_published` and `company_name`. Real bugs found
+      instead: (1) the Lever adapter dropped the `lists` section (Requirements and
+      Responsibilities), about 2/3 of each posting, and missed postings that only have HTML;
+      (2) Greenhouse's `company_name` ("Razorpay Software Private Limited") overrode the
+      watchlist name, which breaks cooldowns, the critic's company check and dedupe. Both
+      fixed test-first; real responses saved as `tests/fixtures/*_live.json`; 47 tests pass.
+      Only 76 of 4,086 roles pass the hard filters, mostly the 7-day freshness rule.
+      One transient ReadTimeout (Glean, HN) on one run; logged and skipped as designed.)
+      **What I learned:** "no errors" is not "correct data". The bugs only showed up when I
+      measured the stored rows (description lengths, company names), not in the error log.
 - [ ] Run `/scout-daily` in Claude Code each morning for 5 days. Send the messages you like
       yourself, and update `data/tracker.csv`. Done: 5 digests in `data/digests/`.
 - [ ] Learning check: in your own words, explain why the filter step runs before any model call.

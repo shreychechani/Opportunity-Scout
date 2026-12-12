@@ -20,7 +20,9 @@ def parse(data: dict, company: str) -> list[Job]:
         jobs.append(
             Job(
                 source="greenhouse",
-                company=j.get("company_name") or company,
+                # Your watchlist name wins: picks, cooldowns, the critic's company check and
+                # dedupe all match on it. The board's legal-sounding name is only a fallback.
+                company=company or j.get("company_name") or "",
                 title=j.get("title", "").strip(),
                 location=loc,
                 remote="remote" in loc.lower(),

@@ -31,8 +31,18 @@ start by checking each one.
       with no network or API key because each adapter's `parse()` reads saved JSON from
       `tests/fixtures/` and the model is a fake, which means these tests don't yet prove the
       live job-board APIs work. That's step 4.
-- [ ] `uv run scout init`. Fill in `data/profile.yaml`: every `proof` line gets something a
+- [x] `uv run scout init`. Fill in `data/profile.yaml`: every `proof` line gets something a
       stranger can check, ideally a number. Done: no "TODO" left.
+      (12 Dec 2026: 5 evidence items: EY/Taxmann.AI, Veloce/Reprompt, Ravel, recon-agent,
+      Ravel Security Room. Numbers taken only from my answers, my portfolio and my READMEs.
+      Left open on purpose: EY result number; whether recon-agent and Security Room were
+      team builds; GEPA = DSPy's or my own. `scout init` first failed with "No module named
+      'scout'": iCloud Desktop marks `.venv` hidden and Python skips hidden `.pth` files.
+      Workaround `chflags -R nohidden .venv`; real fix is moving the project off ~/Desktop.)
+      **What I learned:** the profile is the only list of facts a draft may claim, so a vague
+      or wrong proof line becomes a vague or wrong message to a stranger. Numbers copied with
+      their limits ("on 2 labelled repos", "synthetic data") survive a hiring engineer
+      checking the repo.
 - [ ] Build the watchlist with `uv run scout watch add <careers-url>`. Start with companies
       you already pitched (CodeRabbit, Sarvam, AuxoAI, Simplismart...) and add Indian AI
       startups and remote AI companies until you have 80-150. Done: `scout watch list` shows them.

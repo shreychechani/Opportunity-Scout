@@ -97,6 +97,12 @@ start by checking each one.
 
 ## Phase 1: Python MVP (15-31 Dec)
 
+- [x] Fix: `scout run --dry-run` wrote fake scores and picks into the real `data/scout.db`
+      (labelled with real model names, starting real 30-day cooldowns). It now uses a
+      throwaway in-memory database; `collect`, `add` and `mark` still save. (13 Dec 2026)
+      **What I learned:** a "dry run" has to be dry everywhere, including storage. One flag
+      (`dry_run`) was doing two jobs ("no API key" and "pretend"), which hid the bug.
+
 - [ ] Get an Anthropic API key, set a monthly spend limit in the Console, and put the key in
       `.env`. Done: `uv run scout eval --live` runs.
 - [ ] Tune prompts until `scout eval --live` gives 6/6 score bands and >= 80% drafts passing.

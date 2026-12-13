@@ -32,7 +32,7 @@ claude
 > /scout-daily
 
 # 3b. Track B, the app
-uv run scout run --dry-run       # fake model + console, no keys needed
+uv run scout run --dry-run       # fake model + console, no keys needed, nothing saved
 #    put ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID in .env, then:
 uv run scout run                 # the real daily run
 uv run scout report              # reply rate, precision, cost, gaps

@@ -240,6 +240,12 @@ def run(
 ) -> None:
     """The daily run: process yesterday's taps, collect, score, pick, draft, deliver."""
     cfg, store, llm, channel = context(dry_run)
+    if dry_run:
+        # Fake scores and picks in the real database would look like real results and start
+        # real 30-day company cooldowns. (collect/add/mark also use context(dry_run=True), only
+        # to skip the API key, and do write to the real database on purpose.)
+        store = Store(":memory:")
+        typer.echo("Dry run: fake model, throwaway in-memory database, nothing is saved.")
     act = _actions(cfg, store, llm, channel)
     try:
         taps = channel.process_updates(store, act)

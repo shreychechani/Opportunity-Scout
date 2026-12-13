@@ -10,7 +10,8 @@ sends.** The product spec is `docs/PRD.md`; the plan is `docs/TASKS.md`.
 - Install: `uv sync` (Python 3.11+)
 - Tests: `uv run pytest -q` (offline: saved fixtures and a fake model, no keys needed)
 - Lint and format: `uv run ruff check . && uv run ruff format .`
-- Offline demo: `uv run scout init && uv run scout run --dry-run --no-hn`
+- Demo with the fake model (nothing is saved; still fetches the watchlist boards):
+  `uv run scout init && uv run scout run --dry-run --no-hn`
 - Prompt evals: `uv run scout eval` (fake model) or `uv run scout eval --live`
 - Track A (no API key, Claude Code does the thinking): `/scout-daily`, `/scout-followups`,
   `/scout-weekly-review`

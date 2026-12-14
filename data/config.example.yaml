@@ -27,6 +27,7 @@ llm:
   daily_budget_usd: 0.25
   openai_base_url: ""     # for provider: openai_compat
   openai_model: ""
+  openai_api_key_env: OPENAI_API_KEY  # which variable holds the key, e.g. GROQ_API_KEY
 
 # USD per million tokens. Check https://platform.claude.com/docs/en/about-claude/pricing
 prices_per_million:

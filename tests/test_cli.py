@@ -67,3 +67,54 @@ def test_collect_still_saves_to_the_real_database(home):
     r = CliRunner().invoke(cli.app, ["collect"])
     assert r.exit_code == 0, r.output
     assert counts(home)["jobs"] == 2
+
+
+def test_eval_live_loads_keys_and_checks_prices(home, monkeypatch):
+    # Bug found on the first Groq run: `scout eval --live` never called load_env(), so the
+    # API key was never set and the provider answered 401 Invalid API Key.
+    import scout.evals
+
+    called = []
+    monkeypatch.setattr(cli, "load_env", lambda: called.append("env"))
+    monkeypatch.setattr(cli, "check_prices", lambda cfg: called.append("prices"))
+    monkeypatch.setattr(scout.evals, "main", lambda live: 0)
+    r = CliRunner().invoke(cli.app, ["eval", "--live"])
+    assert r.exit_code == 0, r.output
+    assert called == ["env", "prices"]
+
+
+def test_eval_offline_needs_no_keys(home, monkeypatch):
+    import scout.evals
+
+    called = []
+    monkeypatch.setattr(cli, "load_env", lambda: called.append("env"))
+    monkeypatch.setattr(scout.evals, "main", lambda live: 0)
+    assert CliRunner().invoke(cli.app, ["eval"]).exit_code == 0
+    assert called == []
+
+
+def test_load_env_skips_blank_placeholders(tmp_path, monkeypatch):
+    # A template line `KEY=` left above the real `KEY=value` used to win, leaving the key blank.
+    f = tmp_path / "keys"
+    f.write_text("SCOUT_T_KEY=\nSCOUT_T_KEY=real-value\n")
+    monkeypatch.delenv("SCOUT_T_KEY", raising=False)
+    cli.load_env(f)
+    import os
+
+    assert os.environ["SCOUT_T_KEY"] == "real-value"
+
+
+def test_load_env_accepts_export_prefix_and_single_quotes(tmp_path, monkeypatch):
+    # Both are common in shell-style env files; misreading them sends a broken key (401).
+    f = tmp_path / "keys"
+    f.write_text("export SCOUT_T_A=one\nSCOUT_T_B='two'\nSCOUT_T_C = \"three\"  \n")
+    for k in ("SCOUT_T_A", "SCOUT_T_B", "SCOUT_T_C"):
+        monkeypatch.delenv(k, raising=False)
+    cli.load_env(f)
+    import os
+
+    assert [os.environ[k] for k in ("SCOUT_T_A", "SCOUT_T_B", "SCOUT_T_C")] == [
+        "one",
+        "two",
+        "three",
+    ]

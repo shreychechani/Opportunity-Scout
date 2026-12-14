@@ -37,14 +37,18 @@ EVENTS = [
 ]
 
 
-def load_env() -> None:
+def load_env(path: Path | None = None) -> None:
     """Read KEY=VALUE lines from .env without overriding real environment variables."""
-    env = root() / ".env"
+    env = path or root() / ".env"
     if env.exists():
         for line in env.read_text().splitlines():
             if "=" in line and not line.lstrip().startswith("#"):
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"'))
+                k = k.strip().removeprefix("export ").strip()  # shell-style `export KEY=...`
+                v = v.strip().strip('"').strip("'")
+                # Skip blank template lines (`KEY=`), so a filled-in line below them still wins.
+                if v:
+                    os.environ.setdefault(k, v)
 
 
 def check_prices(cfg: Config) -> None:
@@ -76,7 +80,13 @@ def context(dry_run: bool = False, need_channel: bool = True):
     llm = (
         FakeLLM(meter)
         if dry_run
-        else make_llm(cfg.llm.provider, meter, cfg.llm.openai_base_url, cfg.llm.openai_model)
+        else make_llm(
+            cfg.llm.provider,
+            meter,
+            cfg.llm.openai_base_url,
+            cfg.llm.openai_model,
+            cfg.llm.openai_api_key_env,
+        )
     )
     name = "console" if dry_run or not need_channel else cfg.delivery.get("channel", "console")
     return cfg, Store(cfg.path("db")), llm, make_channel(name)
@@ -321,9 +331,12 @@ def report(days: int = 7) -> None:
 @app.command("eval")
 def eval_cmd(live: bool = typer.Option(False, help="Use the configured model")) -> None:
     """Run the golden-set evaluation in evals/."""
-    from scout.evals import main
+    from scout import evals
 
-    raise typer.Exit(main(live=live))
+    if live:  # same setup as a real run: keys from .env, and refuse unpriced models
+        load_env()
+        check_prices(load_config())
+    raise typer.Exit(evals.main(live=live))
 
 
 def _actions(cfg: Config, store: Store, llm, channel):

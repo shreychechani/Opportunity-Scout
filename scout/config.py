@@ -34,6 +34,7 @@ class LLMConfig(BaseModel):
     daily_budget_usd: float = 0.25
     openai_base_url: str = ""
     openai_model: str = ""
+    openai_api_key_env: str = "OPENAI_API_KEY"  # variable holding the key, e.g. GROQ_API_KEY
 
 
 class Paths(BaseModel):

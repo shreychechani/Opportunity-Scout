@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -135,12 +136,67 @@ class AnthropicLLM:
 class OpenAICompatLLM:
     """Any OpenAI-compatible endpoint (a free tier, a local model server, and so on)."""
 
-    def __init__(self, meter: Meter, base_url: str, model: str):
-        from openai import OpenAI  # pip install "opportunity-scout[openai]"
+    # Free tiers cap tokens per minute (Groq: 8K TPM on gpt-oss-120b), so a scoring run
+    # hits 429s often. The SDK's own retry gives up after 2 short waits; we retry longer
+    # and honour the server's Retry-After, which says exactly when the window resets.
+    MAX_WAIT_S = 60.0
 
-        self.client = OpenAI(base_url=base_url, api_key=os.environ.get("OPENAI_API_KEY", "none"))
+    def __init__(
+        self,
+        meter: Meter,
+        base_url: str,
+        model: str,
+        *,
+        client: Any = None,
+        sleep: Callable[[float], None] = time.sleep,
+        max_attempts: int = 5,
+        key_env: str = "OPENAI_API_KEY",
+    ):
+        if client is None:
+            from openai import OpenAI  # pip install "opportunity-scout[openai]"
+
+            # Fail here, naming the variable: a missing key used to become the placeholder
+            # "none" and a confusing 401 "Invalid API Key" from the provider.
+            key = os.environ.get(key_env, "")
+            if not key:
+                raise ValueError(
+                    f"{key_env} is not set. Add {key_env}=... to your .env, or set "
+                    "llm.openai_api_key_env in data/config.yaml to the variable you use "
+                    "(any value works for a local server that needs no key)."
+                )
+            # max_retries=0: retries happen in _create below, in one place we can test.
+            client = OpenAI(base_url=base_url, api_key=key, max_retries=0)
+        self.client = client
         self.model_override = model
         self.meter = meter
+        self.sleep = sleep
+        self.max_attempts = max_attempts
+
+    def _create(self, **kw):
+        """chat.completions.create with retry and exponential backoff on 429 only.
+
+        Other errors (bad request, auth) would fail the same way again, so they surface now.
+        """
+        from openai import RateLimitError
+
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                return self.client.chat.completions.create(**kw)
+            except RateLimitError as e:
+                if attempt == self.max_attempts:
+                    raise
+                self.sleep(self._wait_seconds(e, attempt))
+        raise AssertionError("unreachable")
+
+    def _wait_seconds(self, err: Exception, attempt: int) -> float:
+        headers = getattr(getattr(err, "response", None), "headers", {}) or {}
+        try:
+            server_says = float(headers.get("retry-after", ""))
+        except ValueError:
+            server_says = None
+        # 2s, 4s, 8s ... when the server gives no hint; never more than MAX_WAIT_S.
+        wait = server_says if server_says is not None else 2.0**attempt
+        return min(wait, self.MAX_WAIT_S)
 
     def json(self, *, model, system, prompt, schema, tool_name, max_tokens=1000):
         self.meter.check()
@@ -148,7 +204,7 @@ class OpenAICompatLLM:
         sys = (
             f"{system}\n\nReply with only a JSON object matching this schema:\n{json.dumps(schema)}"
         )
-        r = self.client.chat.completions.create(
+        r = self._create(
             model=model,
             max_tokens=max_tokens,
             response_format={"type": "json_object"},
@@ -230,11 +286,17 @@ DEFAULTS: dict[str, Callable[[str], dict]] = {
 }
 
 
-def make_llm(provider: str, meter: Meter, base_url: str = "", model: str = "") -> LLM:
+def make_llm(
+    provider: str,
+    meter: Meter,
+    base_url: str = "",
+    model: str = "",
+    key_env: str = "OPENAI_API_KEY",
+) -> LLM:
     if provider == "anthropic":
         return AnthropicLLM(meter)
     if provider == "openai_compat":
-        return OpenAICompatLLM(meter, base_url, model)
+        return OpenAICompatLLM(meter, base_url, model, key_env=key_env)
     if provider == "fake":
         return FakeLLM(meter)
     raise ValueError(f"unknown llm provider '{provider}'")

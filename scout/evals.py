@@ -21,7 +21,13 @@ def main(live: bool = False) -> int:
     profile = load_profile(cfg)
     meter = Meter(prices=cfg.prices_per_million, budget_usd=max(cfg.llm.daily_budget_usd, 1.0))
     llm = (
-        make_llm(cfg.llm.provider, meter, cfg.llm.openai_base_url, cfg.llm.openai_model)
+        make_llm(
+            cfg.llm.provider,
+            meter,
+            cfg.llm.openai_base_url,
+            cfg.llm.openai_model,
+            cfg.llm.openai_api_key_env,
+        )
         if live
         else FakeLLM(meter)
     )

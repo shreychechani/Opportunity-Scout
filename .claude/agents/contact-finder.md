@@ -12,9 +12,10 @@ Prefer, in order: a hiring manager or recruiter named in the posting; a founder 
 small startup; an engineering lead of the team in the posting.
 
 Rules:
-- Use public pages only: the posting, the company's own site (about, team, blog), its YC
-  company page, its GitHub organisation, public news. Do not fetch LinkedIn pages. You may
-  report a LinkedIn profile URL only if a search result shows it for the right person.
+- Use public pages only: the posting, the company's own site (about, team, blog), its GitHub
+  organisation, public news. Do not fetch LinkedIn or ycombinator.com pages (their terms
+  forbid automated access). You may report a LinkedIn profile URL only if a search result
+  shows it for the right person.
 - Never guess an email address from a name pattern. Report an email only if it is
   published on a page you read.
 - At most 5 fetches. Stop as soon as you are confident.

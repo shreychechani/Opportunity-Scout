@@ -65,8 +65,13 @@ start by checking each one.
       **What I learned:** "public" is not the same as "allowed": a page anyone can open can still
       forbid robots in its terms, so check the terms and robots.txt before automating, and look
       for an official API (HN has one) that gives the same signal legally.
-- [ ] Open question: `.claude/agents/contact-finder.md` allows fetching "its YC company page",
-      which YC's terms forbid for automated tools. Decide whether to remove that line.
+- [x] Open question: `.claude/agents/contact-finder.md` allowed fetching "its YC company page",
+      which YC's terms forbid for automated tools. (16 Dec 2026: removed from the agent and
+      `scout/prompts/contact.md`, and `scout/web.py` now refuses ycombinator.com like LinkedIn,
+      so Track B can't fetch it even if a model tries. The old refusal message even pointed the
+      model at the YC page.)
+      **What I learned:** a rule in a prompt is a request; a check in code is a guarantee.
+      Put the hard rules (terms of use, privacy) in code and keep prompts for judgement.
 - [x] `/scout-funded` written (`.claude/commands/scout-funded.md`): weekly funding radar from
       news search; adds Greenhouse/Lever/Ashby boards with `--notes funded-YYYY-MM`, other
       systems to `data/manual_watch.csv`, drafts "congrats + proof + can I help" notes for
@@ -102,6 +107,12 @@ start by checking each one.
       throwaway in-memory database; `collect`, `add` and `mark` still save. (13 Dec 2026)
       **What I learned:** a "dry run" has to be dry everywhere, including storage. One flag
       (`dry_run`) was doing two jobs ("no API key" and "pretend"), which hid the bug.
+
+- [x] Track B on a free model (16 Dec 2026): Groq's free tier (`openai/gpt-oss-120b`) gets
+      6/6 score bands but weaker drafts, so `draft_in_claude_code: true` makes `scout run`
+      score only and write `data/inbox/<date>-scored.json`; `/scout-daily` drafts from it.
+      **What I learned:** a cheap model is fine for a judgement with a rubric (scoring);
+      the step whose output a stranger reads (the draft) is where quality pays.
 
 - [ ] Get an Anthropic API key, set a monthly spend limit in the Console, and put the key in
       `.env`. Done: `uv run scout eval --live` runs.

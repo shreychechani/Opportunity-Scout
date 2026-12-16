@@ -179,6 +179,9 @@ def test_unpriced_models_are_refused():
 def test_fetch_tool_refuses_unsafe_urls():
     assert "LinkedIn" in web.fetch_page("https://www.linkedin.com/in/someone")
     assert "LinkedIn" in web.fetch_page("https://lnkd.in/abc")
+    # YC's terms of use forbid automated access to its site, so the YC directory is off too.
+    yc = web.fetch_page("https://www.ycombinator.com/companies/example")
+    assert "not fetched" in yc and "its YC page instead" not in yc
     assert "http(s)" in web.fetch_page("file:///etc/passwd")
     assert "Private" in web.fetch_page("http://127.0.0.1:8000/")
     assert "Private" in web.fetch_page("http://169.254.169.254/latest/meta-data/")

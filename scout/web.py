@@ -15,7 +15,8 @@ import httpx
 
 from scout.sources import USER_AGENT, html_to_text
 
-BLOCKED_HOSTS = ("linkedin.com", "lnkd.in")
+# Sites whose terms forbid automated access. Public to a person is not allowed for a bot.
+BLOCKED_HOSTS = ("linkedin.com", "lnkd.in", "ycombinator.com")
 
 
 def _host_ok(url: str) -> str | None:
@@ -25,7 +26,10 @@ def _host_ok(url: str) -> str | None:
         return "Only public http(s) URLs are allowed."
     host = p.hostname.lower()
     if any(host == b or host.endswith("." + b) for b in BLOCKED_HOSTS):
-        return "LinkedIn pages are not fetched. Use the company site or its YC page instead."
+        return (
+            "LinkedIn and YC pages are not fetched (their terms forbid automated access). "
+            "Use the posting or the company's own website instead."
+        )
     try:
         infos = socket.getaddrinfo(host, None)
     except (socket.gaierror, UnicodeError):

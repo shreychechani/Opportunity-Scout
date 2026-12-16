@@ -100,3 +100,31 @@ def test_missing_key_names_the_variable(monkeypatch):
         OpenAICompatLLM(
             Meter(prices={}, budget_usd=1.0), "https://x.invalid/v1", "m", key_env="SCOUT_T_GROQ"
         )
+
+
+def json_failed():
+    # Groq answers 400 when the model's reply isn't valid JSON (seen on 16 Dec, gpt-oss-120b).
+    resp = httpx2.Response(400, request=httpx2.Request("POST", "https://x"))
+    body = {
+        "error": {
+            "message": "Failed to generate JSON. Please adjust your prompt.",
+            "code": "json_validate_failed",
+        }
+    }
+    return openai.BadRequestError("Failed to generate JSON", response=resp, body=body)
+
+
+def test_invalid_json_from_the_provider_is_bad_output_not_a_crash():
+    from scout.llm import BadModelOutput
+
+    llm, _ = make([json_failed()])
+    with pytest.raises(BadModelOutput):
+        call(llm)
+
+
+def test_unparseable_reply_is_bad_output():
+    from scout.llm import BadModelOutput
+
+    llm, _ = make([ok_reply("not json {")])
+    with pytest.raises(BadModelOutput):
+        call(llm)

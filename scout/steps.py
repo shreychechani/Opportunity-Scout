@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
-from scout.llm import LLM, wrap_untrusted
+from scout.llm import LLM, BadModelOutput, wrap_untrusted
 from scout.models import Contact, CriticResult, Draft, Job, Profile, Score
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -61,9 +61,13 @@ def _call(llm: LLM, model: str, name: str, user: str, schema: dict, tool: str, c
     total = 0.0
     for _ in range(retries + 1):
         prompt = user if not last_err else f"{user}\n\nYour last answer was invalid: {last_err}"
-        data, cost = llm.json(
-            model=model, system=system, prompt=prompt, schema=schema, tool_name=tool
-        )
+        try:
+            data, cost = llm.json(
+                model=model, system=system, prompt=prompt, schema=schema, tool_name=tool
+            )
+        except BadModelOutput as e:  # the provider couldn't produce JSON: same as a bad answer
+            last_err = f"your reply was not valid JSON ({e}). Reply with only the JSON object."
+            continue
         total += cost
         try:
             return cls.model_validate(data), total

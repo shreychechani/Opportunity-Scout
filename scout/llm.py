@@ -22,6 +22,10 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class BadModelOutput(ValueError):
+    """The model answered, but not with usable JSON. Worth one retry, like a schema error."""
+
+
 @dataclass
 class Meter:
     """Counts tokens and dollars for one run and stops calls past the daily budget."""
@@ -199,20 +203,32 @@ class OpenAICompatLLM:
         return min(wait, self.MAX_WAIT_S)
 
     def json(self, *, model, system, prompt, schema, tool_name, max_tokens=1000):
+        from openai import BadRequestError
+
         self.meter.check()
         model = self.model_override or model
         sys = (
             f"{system}\n\nReply with only a JSON object matching this schema:\n{json.dumps(schema)}"
         )
-        r = self._create(
-            model=model,
-            max_tokens=max_tokens,
-            response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt}],
-        )
+        try:
+            r = self._create(
+                model=model,
+                max_tokens=max_tokens,
+                response_format={"type": "json_object"},
+                messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt}],
+            )
+        except BadRequestError as e:
+            # Groq reports "the model's reply wasn't valid JSON" as a 400. That is bad output,
+            # not a bad request: asking again usually works, so let the step retry it.
+            if "Failed to generate JSON" in str(e) or "json_validate_failed" in str(e.body):
+                raise BadModelOutput(str(e)[:300]) from e
+            raise
         u = r.usage
         cost = self.meter.add(model, u.prompt_tokens if u else 0, u.completion_tokens if u else 0)
-        return json.loads(r.choices[0].message.content or "{}"), cost
+        try:
+            return json.loads(r.choices[0].message.content or "{}"), cost
+        except json.JSONDecodeError as e:
+            raise BadModelOutput(f"reply was not JSON: {e}") from e
 
 
 class FakeLLM:

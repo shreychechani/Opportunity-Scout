@@ -119,3 +119,26 @@ def test_draft_uses_the_assigned_style(profile):
     d, _ = steps.draft(llm, "m", profile, job(), s, Contact(), [], style="question-ask")
     assert d.style == "question-ask"
     assert "ASK STYLE" in seen[0] and steps.STYLES["question-ask"] in seen[0]
+
+
+def test_bad_model_output_is_retried_once(profile):
+    # One reply the provider couldn't turn into JSON must not lose the whole step.
+    from scout.llm import BadModelOutput
+
+    class Flaky:
+        calls = 0
+
+        def json(self, **kw):
+            Flaky.calls += 1
+            if Flaky.calls == 1:
+                raise BadModelOutput("Failed to generate JSON")
+            return {
+                "fit": 70,
+                "why_fit": "x",
+                "missing": [],
+                "evidence_ids": [],
+                "level_ok": True,
+            }, 0.0
+
+    s, _ = steps.score(Flaky(), "m", profile, Job(source="manual", company="Acme", title="AI"))
+    assert s.fit == 70 and Flaky.calls == 2

@@ -38,6 +38,10 @@ sends.** The product spec is `docs/PRD.md`; the plan is `docs/TASKS.md`.
 
 1. **No code path may send a message, email, DM or application on the user's behalf.**
    Scout drafts and the user sends. Do not add SMTP, LinkedIn, X or email-sending code.
+   **One exception:** `EmailDigest` in `scout/deliver.py` may email the run's digest to the
+   user's own address only (`GMAIL_ADDRESS`, via Gmail SMTP). The recipient is never a
+   parameter, a config value, or taken from a job, contact or model output. No other file may
+   import `smtplib`; `tests/test_deliver.py` enforces both.
 2. **Public data only.** Use official public job-board APIs and links the user pastes. Do not
    scrape LinkedIn or any site whose terms forbid it. Never guess email addresses.
    Every contact must keep the `source_url` it came from.

@@ -21,7 +21,7 @@ RULES = [
         "dumping the environment is not allowed (it contains your keys).",
     ),
     (
-        r"(printenv|echo)[^;&|]*\b\$?\{?(ANTHROPIC|TELEGRAM|OPENAI|GITHUB|FIRECRAWL)\w*",
+        r"(printenv|echo)[^;&|]*\b\$?\{?(ANTHROPIC|TELEGRAM|OPENAI|GITHUB|FIRECRAWL|GMAIL|GROQ)\w*",
         "printing secrets is not allowed.",
     ),
     (
@@ -32,6 +32,9 @@ RULES = [
         r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*\s+(/|~|\.|\./|data)(\s|/|$)",
         "recursive delete of the project, home or data folder is not allowed.",
     ),
+    # Still blocked for shell commands. The one allowed sender, the self-only EmailDigest in
+    # scout/deliver.py, runs inside `uv run scout run` and needs no exception here; loosening
+    # this would only let Claude Code send mail from the shell. Tests guard the code side.
     (
         r"sendmail|smtplib|api\.linkedin\.com|api\.twitter\.com|api\.x\.com",
         "Scout drafts; the user sends. Sending code or calls are not allowed.",

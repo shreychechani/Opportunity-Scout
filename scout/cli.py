@@ -277,6 +277,10 @@ def run(
         inbox_dir=Path(tempfile.mkdtemp()) if dry_run else None,
     )
     n = pipeline.run_followups(cfg, profile, store, llm, channel)
+    try:
+        channel.flush()  # the email digest goes out here, once, with every card from this run
+    except Exception as e:  # picks are already saved; `scout mark` still works without it
+        typer.echo(f"could not deliver the digest ({type(e).__name__}: {e})")
     typer.echo(
         f"taps processed {taps} | seen {summary['jobs_seen']} | new {summary['new_jobs']} | "
         f"scored {summary['candidates']} | picks {summary['picks']} | follow-ups {n} | "

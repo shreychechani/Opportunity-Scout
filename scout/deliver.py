@@ -1,14 +1,20 @@
-"""Delivery: Telegram (default) or the console.
+"""Delivery: Telegram (default), an email digest to yourself, or the console.
 
 Telegram uses plain Bot API calls: sendMessage with an inline keyboard, and getUpdates to
 read button taps. Updates wait on Telegram's side for about a day, so even a once-a-day run
 (for example on GitHub Actions) picks up yesterday's taps at the start of the next run.
+
+Every channel has send(card) and flush(); `scout run` calls flush() once at the end, which
+is when the email digest actually goes out.
 """
 
 from __future__ import annotations
 
 import os
+import smtplib  # only for EmailDigest; CLAUDE.md rule 1 allows it in this file alone
 from dataclasses import dataclass
+from datetime import date
+from email.message import EmailMessage
 
 import httpx
 
@@ -60,6 +66,53 @@ class Console:
     def process_updates(self, store: Store, on_action, timeout: int = 0) -> int:
         return 0  # console mode: mark outcomes with `scout mark`
 
+    def flush(self) -> None:
+        pass  # each card was already printed
+
+
+MARK_FIRST = "sent|skipped|relevant|replied|interview|rejected"
+MARK_AFTER = "replied|interview|rejected"
+
+
+class EmailDigest:
+    """Collect a run's cards and email them as ONE message, to yourself only.
+
+    This is the single exception to CLAUDE.md rule 1. The recipient is always GMAIL_ADDRESS:
+    __init__ takes no arguments on purpose, so no caller, config, job posting or model output
+    can point it anywhere else. It is a notification, never outreach.
+    """
+
+    def __init__(self):
+        self.address = os.environ.get("GMAIL_ADDRESS", "")
+        self.password = os.environ.get("GMAIL_APP_PASSWORD", "")
+        if not self.address or not self.password:
+            raise RuntimeError("Set GMAIL_ADDRESS and GMAIL_APP_PASSWORD in .env")
+        self.cards: list[Card] = []
+
+    def send(self, card: Card, store: Store | None = None) -> None:
+        self.cards.append(card)  # held until flush(), so the run sends one email, not many
+
+    def process_updates(self, store: Store, on_action, timeout: int = 0) -> int:
+        return 0  # email has no buttons: mark outcomes with `scout mark`
+
+    def flush(self) -> None:
+        if not self.cards:
+            return  # nothing today: no empty email
+        n = sum(c.kind == "first" for c in self.cards)
+        parts = []
+        for c in self.cards:
+            outcomes = MARK_FIRST if c.kind == "first" else MARK_AFTER
+            parts.append(f"{c.text}\n\nMark it: uv run scout mark {c.pick_id} {outcomes}")
+        msg = EmailMessage()
+        msg["From"] = msg["To"] = self.address
+        msg["Subject"] = f"Scout: {n} picks for {date.today().isoformat()}"
+        msg.set_content(("\n\n" + "=" * 60 + "\n\n").join(parts) + "\n")
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as server:
+            server.login(self.address, self.password)
+            # to_addrs is spelled out so the envelope can only ever be you, whatever the headers say
+            server.send_message(msg, from_addr=self.address, to_addrs=[self.address])
+        self.cards = []
+
 
 class Telegram:
     def __init__(self, token: str | None = None, chat_id: str | None = None):
@@ -93,6 +146,9 @@ class Telegram:
         )
         if store is not None:
             store.save_delivery(self.chat_id, msg["message_id"], card.pick_id, card.kind)
+
+    def flush(self) -> None:
+        pass  # each card was already sent
 
     def say(self, text: str) -> None:
         self._call("sendMessage", chat_id=self.chat_id, text=text[:4000])
@@ -147,4 +203,8 @@ class Telegram:
 
 
 def make_channel(name: str):
-    return Telegram() if name == "telegram" else Console()
+    if name == "telegram":
+        return Telegram()
+    if name == "email":
+        return EmailDigest()
+    return Console()

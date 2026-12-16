@@ -39,7 +39,8 @@ prices_per_million:
   claude-opus-5-5: {input: 4.00, output: 20.00}
 
 delivery:
-  channel: telegram       # telegram | console
+  channel: telegram       # telegram | email | console
+                          # email: one digest per run to GMAIL_ADDRESS (yourself) only
 
 paths:
   db: data/scout.db

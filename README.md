@@ -1,76 +1,227 @@
+<div align="center">
+
 # Opportunity Scout
 
-A personal job-hunt agent. Every morning it finds 3-5 startup and remote AI roles that fit
-you, names the person to contact, drafts a short message built on your real projects,
-reminds you to follow up and learns which messages get replies.
+**A personal job-hunt agent for students. Every morning it finds 3-5 startup and remote AI roles that fit you, names the person to write to, and drafts a short proof-of-work message built only from things you have actually done.**
 
-**It drafts. You send.** Nothing in this repo sends a message for you.
+**It drafts. You send.**
 
-## Two ways to run it
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![uv](https://img.shields.io/badge/packaged%20with-uv-DE5FE9)](https://docs.astral.sh/uv/)
+[![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64)](https://docs.astral.sh/ruff/)
+[![Offline tests](https://img.shields.io/badge/tests-offline%2C%20no%20keys-2EA44F)](#development)
+[![Never sends for you](https://img.shields.io/badge/outreach-drafts%20only-informational)](#guardrails)
 
-| | Track A: Claude Code does the thinking | Track B: the Python app |
-| --- | --- | --- |
-| Start | Day one | After Phase 1 setup |
-| Model calls | Your Claude Code plan | Anthropic API (about $1-3 a month) |
-| Runs | When you type `/scout-daily` | On a schedule, cards on Telegram |
-| Tracking | `data/tracker.csv` | SQLite, buttons, `scout report` |
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Daily use](#daily-use) · [Guardrails](#guardrails) · [Evaluation](#evaluation) · [Roadmap](#roadmap)
+
+</div>
+
+---
+
+## Why
+
+Applying through a careers form rarely gets a student noticed by a startup. A short note to the right person, pointing at something you built that matches their work, often does. That note takes an hour to get right: find the role, judge whether you fit, find who to write to, find their real address, and write something specific and true.
+
+Scout does the legwork and leaves the judgement to you:
+
+- **Finds roles** from the official public APIs of the company boards you watch (Greenhouse, Lever, Ashby), the monthly Hacker News *Who is hiring?* thread, startups that raised money this week, and links you paste.
+- **Scores fit** against your profile with a strict rubric, after cheap rules have thrown out what can't fit (wrong level, wrong place, off-topic).
+- **Names a person** from public pages only, and only gives you an email address that is visible on a page it can link to.
+- **Drafts a short message** (at most 120 words: hook, proof, ask) that may only claim what is in your profile, and a second model checks it before you see it.
+- **Keeps you honest about results**: a tracker, follow-up reminders after 5 days, and a weekly review of reply rate and skill gaps.
+
+Nothing is sent for you. The only email Scout ever sends is your own morning digest, to your own address.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Sources["Public sources"]
+        B["Company boards<br/>Greenhouse · Lever · Ashby"]
+        H["HN: Who is hiring?"]
+        F["Funding news<br/>(weekly radar)"]
+        M["Links you paste"]
+    end
+    Sources --> R["Rules<br/>level · place · topic<br/>(no model)"]
+    R --> S["Score<br/>fit rubric 0-100"]
+    S --> P["Pick<br/>top 3-5, one per company,<br/>30-day cooldown"]
+    P --> C["Contact<br/>public pages only,<br/>visible address + MX check"]
+    C --> D["Draft<br/>profile-only claims"]
+    D --> K{"Critic<br/>rules + model"}
+    K -- "fails: one rewrite" --> D
+    K -- "passes" --> E["Digest<br/>emailed to you"]
+    E --> Y(["You edit and send"])
+    Y --> T["Tracker → follow-ups<br/>→ weekly review"]
+```
+
+A few design choices worth knowing:
+
+- **Rules before models.** Most of the ~3,400 open roles collected from an 81-company watchlist are dropped by plain rules before any model call, so a run costs cents, or nothing on a free tier.
+- **Untrusted input stays data.** Job postings and web pages are wrapped and labelled as untrusted text, and the drafter has no tools, so a posting that says "ignore your instructions" can't steer it.
+- **Every model call goes through one gateway** (`scout/llm.py`) that meters tokens and stops at a daily budget.
+- **Prompts live in files** (`scout/prompts/*.md`), not in code, and every change is checked against a golden set.
+
+More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Three ways to run it
+
+| | **Hybrid** (recommended) | **Claude Code only** | **App only** |
+| --- | --- | --- | --- |
+| Collect + filter | `scout run` | `scripts/export_candidates.py` | `scout run` |
+| Score | Free model via an OpenAI-compatible API (e.g. Groq) | Claude Code subagent | Anthropic or any OpenAI-compatible API |
+| Contact, draft, critic | Claude Code (`/scout-daily`) | Claude Code (`/scout-daily`) | The app |
+| Cost | $0 API + your Claude Code plan | Your Claude Code plan | About $1-3 a month on Anthropic |
+| Setting | `draft_in_claude_code: true` | none | `draft_in_claude_code: false` |
 
 ## Quick start
 
+**Requirements:** Python 3.11+, [uv](https://docs.astral.sh/uv/), and for the hybrid setup [Claude Code](https://claude.com/claude-code) plus a free [Groq](https://console.groq.com/) key.
+
 ```bash
-# 1. Install uv (https://docs.astral.sh/uv/) then:
-uv sync
-uv run pytest -q                 # all tests pass offline
+git clone https://github.com/shreychechani/Opportunity-Scout.git
+cd Opportunity-Scout
+uv sync --extra openai          # the extra is only needed for OpenAI-compatible providers
+uv run pytest -q                # every test runs offline: saved fixtures and a fake model
 
-# 2. Create your files
-uv run scout init                # data/config.yaml, profile.yaml, watchlist.csv, .env
-#    edit data/profile.yaml: every `proof` line needs something checkable, ideally a number
-uv run scout watch add https://jobs.lever.co/<company>     # repeat for 80-150 companies
-
-# 3a. Track A, inside Claude Code
-claude
-> /scout-daily
-
-# 3b. Track B, the app
-uv run scout run --dry-run       # fake model + console, no keys needed, nothing saved
-#    put ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID in .env, then:
-uv run scout run                 # the real daily run
-uv run scout report              # reply rate, precision, cost, gaps
+uv run scout init               # creates data/config.yaml, profile.yaml, watchlist.csv and .env
 ```
 
-## What is in the kit
+**1. Write your profile** in `data/profile.yaml`. Each evidence item needs a `proof` line a stranger could check, ideally with a number and a link. Drafts can only use what is written here, so this file is the ceiling on every message.
 
-```
-CLAUDE.md                    project memory for Claude Code: map, rules, how to work
-.claude/
-  settings.json              permissions + hooks
-  hooks/format.sh            formats Python after every edit
-  hooks/guard.py             blocks touching .env, dumping secrets, force-push, sending code
-  agents/                    job-scorer, contact-finder, outreach-drafter, draft-critic,
-                             test-writer, code-reviewer
-  commands/                  /scout-daily, /scout-followups, /scout-weekly-review,
-                             /build-next-task
-  skills/                    outreach-writing, fit-scoring
-.mcp.json                    Context7 (library docs), Firecrawl (optional web search)
-docs/                        PRD, ARCHITECTURE, TASKS (your build plan), LEARNING
-scout/                       the Python package (see CLAUDE.md for the map)
-scripts/export_candidates.py Track A: collect + filter only
-evals/golden.jsonl           golden set for `scout eval`
-tests/                       offline tests with saved fixtures
-.github/workflows/daily.yml  optional scheduled run
+```yaml
+evidence:
+  - id: ev1
+    title: Ravel, reachability triage for Python security scanners (team project; say "we")
+    proof: "On 2 labelled repos it cut 60 raw warnings to 7, all 7 real bugs: 100% precision."
+    link: https://github.com/you/ravel
+    skills: [static analysis, call graphs, Python]
 ```
 
-## Rules this project keeps
+**2. Build a watchlist** of companies you'd like to work for. Scout detects the board type from the URL:
 
-1. It never sends anything on your behalf.
-2. It uses official public job-board APIs and links you paste. No LinkedIn scraping, no
-   guessed emails; every contact shows where it was found.
-3. Drafts only claim what is in your profile. A critic checks this.
-4. Job posts are treated as untrusted text.
-5. A daily budget caps model spend.
+```bash
+uv run scout watch add https://jobs.ashbyhq.com/<company>
+uv run scout watch add https://boards.greenhouse.io/<company>
+uv run scout watch add https://jobs.lever.co/<company>
+```
+
+**3. Try it with no keys.** The dry run uses a fake model and a throwaway database, so nothing is saved:
+
+```bash
+uv run scout run --dry-run --no-hn
+```
+
+**4. Add your keys** to `.env` (only the ones you use):
+
+```bash
+GROQ_API_KEY=...               # scoring on Groq's free tier (set openai_api_key_env: GROQ_API_KEY)
+ANTHROPIC_API_KEY=...          # if you run the app on Anthropic instead
+GMAIL_ADDRESS=you@gmail.com    # your morning digest goes here, and only here
+GMAIL_APP_PASSWORD=...         # a Gmail app password (needs 2-Step Verification)
+```
+
+For the hybrid setup, set `provider: openai_compat`, `openai_base_url: https://api.groq.com/openai/v1`, `openai_model: openai/gpt-oss-120b`, `draft_in_claude_code: true` and `delivery.channel: email` in `data/config.yaml`.
+
+## Daily use
+
+```bash
+uv run scout run --no-hn        # collect, filter, score on the free model → data/inbox/
+claude                          # then, inside Claude Code:
+> /scout-daily                  # pick, find contacts, draft, critique, email you the digest
+```
+
+You get one email with each pick: the role and link, why it fits, what you're missing, the contact with the page where their address appears, and the draft. Send the ones you like from your own account, then record it:
+
+```bash
+uv run scout mark <id> sent     # or for Claude Code picks, set status in data/tracker.csv
+```
+
+| Command | What it does |
+| --- | --- |
+| `/scout-daily` | The morning run inside Claude Code: picks, contacts, drafts, critic, digest |
+| `/scout-followups` | Drafts a follow-up for messages unanswered after 5 days; marks 14-day silences as ghosted |
+| `/scout-funded` | Weekly radar: seed-to-Series-B AI startups that just raised and hire in India or remotely |
+| `/scout-weekly-review` | Reply rate, what worked, your most common skill gap, and one project to close it |
+| `scout add <url>` | Add a role you found yourself (a post, a friend's tip) |
+| `scout report` | Reply rate, pick precision, model cost, common gaps |
+| `scout eval [--live]` | Run the golden set (fake model offline, or your configured model) |
+| `scout email-digest <file>` | Email a digest file to yourself |
+
+Run it every morning with cron (a sleeping laptop skips the job; `/scout-daily` still works later from the inbox file):
+
+```cron
+45 6 * * * cd /path/to/Opportunity-Scout && /path/to/uv run scout run --no-hn >> data/cron.log 2>&1
+```
+
+## Guardrails
+
+These rules are written into [`CLAUDE.md`](CLAUDE.md), enforced in code, and covered by tests.
+
+| Rule | How it is kept |
+| --- | --- |
+| **Never sends on your behalf.** | No code sends messages, applications or DMs. The one exception, your own digest, can only go to `GMAIL_ADDRESS`: the sender takes no recipient argument, and a test fails if any other file uses the SMTP library. |
+| **Public data only.** | Official job-board APIs, HN via its public API, pages you paste. No LinkedIn scraping, and no `ycombinator.com` (its terms forbid automated access). |
+| **No guessed addresses.** | An email counts only if it is visible on a page (text or a visible link), never from hidden metadata. Each one comes with its label, every other address on the page, and a mail-server (MX) check. Bounced addresses are never offered again. |
+| **Drafts claim only what's in your profile.** | Results must use your profile's own words and numbers; team projects must say "we". A rule check and a model critic both review every draft. |
+| **Job posts are untrusted.** | Wrapped as data before any model sees them; the drafter has no tools. |
+| **Spend is capped.** | Every call is metered; a run stops at `daily_budget_usd`. |
+
+Claude Code also runs a hook ([`.claude/hooks/guard.py`](.claude/hooks/guard.py)) that blocks reading `.env`, printing secrets, force-pushing and any mail-sending command from the shell.
+
+## Evaluation
+
+`scout eval` runs a golden set in [`evals/golden.jsonl`](evals/golden.jsonl):
+
+- **16 scoring cases**: 6 synthetic, plus 10 real postings from a live run, judged by hand (5 fits, 5 misfits). The real ones include the cases that caught bugs: remote roles limited to one country, and posts that list several roles at once.
+- **3 critic cases** from real drafts: the critic must fail a draft that claims a team project as solo work, fail one with an invented result, and pass the approved version.
+
+Offline, the eval checks that the pipeline runs end to end with a fake model. `--live` measures the real model:
+
+| `scout eval --live` on Groq `gpt-oss-120b` | Score bands | Drafts passing critic | Critic verdicts |
+| --- | --- | --- | --- |
+| Before prompt tuning (16 Dec 2026) | 13/16 | 3/8 | 2/3 |
+| Target | 16/16 | ≥ 80% | 3/3 |
+
+Add a golden case whenever Scout gets something wrong in real use, and run the eval after every prompt change.
+
+## Project layout
+
+```
+scout/
+  sources/        one adapter per board: pure parse() (tested), thin fetch()
+  filters.py      cheap rules before any model call
+  llm.py          model gateway: Anthropic, OpenAI-compatible, fake; metering and budget
+  steps.py        score, pick, contact, draft, critique, follow-up
+  prompts/        one system prompt per step
+  pipeline.py     the daily run, follow-ups, weekly report
+  store.py        SQLite, plain SQL
+  deliver.py      email digest (to you only), console, Telegram
+  web.py          the contact finder's only web tool: public pages, no LinkedIn, no private IPs
+  cli.py          `scout --help`
+.claude/          Claude Code setup: subagents, slash commands, skills, guard hooks
+evals/            golden set
+tests/            offline tests with saved API fixtures and a fake model
+docs/             PRD, architecture, build plan, learning notes
+```
+
+## Development
+
+```bash
+uv run pytest -q                        # offline: no network, no keys
+uv run ruff check . && uv run ruff format .
+uv run scout eval                       # after any prompt change; add --live for real numbers
+```
+
+The build plan is [`docs/TASKS.md`](docs/TASKS.md). This repo is set up for [Claude Code](https://claude.com/claude-code): `CLAUDE.md` holds the map and the rules, and `/build-next-task` takes the next unchecked task test-first.
+
+## Roadmap
+
+Scout is built to prove itself on one person before anyone else uses it.
+
+- [x] **Phase 1, build** (Dec 2026): sources, filters, scoring, contacts, drafts, critic, digest, evals
+- [ ] **Phase 2, measure** (Jan 2027): daily use, 30+ messages sent. **Gate 1:** a reply rate of at least 15%
+- [ ] **Phase 3, ten students** (Feb 2027, only if Gate 1 passes): one folder per user, onboarding from a GitHub profile, a cap so no more than 3 students get the same role on the same day, `scout delete-me`, a privacy note. **Gate 2:** 3 of 10 get a reply and would pay
 
 ## Status
 
-Built and tested offline on 12 Dec 2026: the tests pass with saved fixtures and a fake model.
-The live job-board APIs, the Anthropic API, Telegram and the GitHub API were not called during
-the build. `docs/TASKS.md` starts by checking each of them.
+Personal project, in daily use by its author since December 2026. It is not yet set up for other users: see the roadmap.

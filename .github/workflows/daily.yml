@@ -6,8 +6,11 @@
 # read at the start of each run, so no always-on server is needed.
 name: scout-daily
 on:
-  schedule:
-    - cron: "15 1 * * *"
+  # Manual only: this repository is public and holds no config or keys, so a daily schedule
+  # would fail every morning. Scout runs from cron on the laptop instead (docs/TASKS.md).
+  # To use Actions, make a PRIVATE copy, add the secrets, and uncomment the schedule.
+  # schedule:
+  #   - cron: "15 1 * * *"
   workflow_dispatch: {}
 
 jobs:

@@ -63,7 +63,7 @@ def run(
     pending = store.unscored_jobs(cfg.filters.max_age_days)
     manual = [j for j in pending if j.source == "manual"]  # you chose these: no filters
     candidates, dropped = filters.apply([j for j in pending if j.source != "manual"], cfg.filters)
-    candidates = (manual + candidates)[: cfg.max_scored_per_run]
+    candidates = (manual + filters.scoring_order(candidates))[: cfg.max_scored_per_run]
 
     delivered = 0
     exported = 0

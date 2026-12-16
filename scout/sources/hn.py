@@ -6,6 +6,7 @@ Each top-level comment is one company. By convention the first line looks like
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 import httpx
@@ -27,18 +28,54 @@ def latest_thread_id(search: dict) -> int | None:
     return None
 
 
+# People looking for work sometimes post in the hiring thread, in the "Who wants to be hired?"
+# template. They are not openings.
+CANDIDATE_POST = re.compile(r"^\s*seeking work\b|^\s*location:.*willing to relocate", re.I | re.S)
+# Fields that describe the contract or pay, never the place.
+JOB_TYPE = re.compile(
+    r"^(full[- ]?time|part[- ]?time|contract(or)?|freelance|internships?|permanent|"
+    r"equity|salary.*|visa.*|[$€£₹].*|[\d.,]+\s*k\b.*)$",
+    re.I,
+)
+ROLE_WORDS = re.compile(
+    r"engineer|developer|scientist|designer|intern|new grads?|researcher|manager|founding|"
+    r"devops|\bsre\b|\bml\b|\bai\b",
+    re.I,
+)
+PLACE_WORDS = re.compile(r"remote|on-?site|hybrid|anywhere|worldwide", re.I)
+
+
+def split_first_line(first: str) -> tuple[str, str, str] | None:
+    """(company, title, location) from "Company | Role | Location | ...", best effort.
+
+    Posters don't all follow the order: some write "Company | Location | Role", and many put
+    "Full-time" or the salary where the location would be.
+    """
+    parts = [p.strip() for p in first.split("|")]
+    if len(parts) < 2:
+        return None
+    company = parts[0]
+    fields = [p for p in parts[1:] if p and not p.lower().startswith("http")]
+    if not fields:
+        return None
+    title = fields[0]
+    if PLACE_WORDS.search(title) and not ROLE_WORDS.search(title):
+        title = next((f for f in fields[1:] if ROLE_WORDS.search(f)), title)
+    location = next((f for f in fields if f != title and not JOB_TYPE.match(f)), "")
+    return company, title, location
+
+
 def parse_thread(item: dict) -> list[Job]:
     jobs = []
     for child in item.get("children", []):
         text = html_to_text(child.get("text") or "")
-        if not text:
+        if not text or CANDIDATE_POST.search(text[:400]):
             continue
         first = text.splitlines()[0]
-        parts = [p.strip() for p in first.split("|")]
-        if len(parts) < 2:
+        split = split_first_line(first)
+        if split is None:
             continue
-        company, title = parts[0], parts[1]
-        location = next((p for p in parts[2:] if p and not p.lower().startswith("http")), "")
+        company, title, location = split
         created = child.get("created_at_i")
         jobs.append(
             Job(

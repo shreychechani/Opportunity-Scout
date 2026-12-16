@@ -65,3 +65,34 @@ def test_remote_with_an_allowed_or_missing_location_passes(cfg):
     ]
     kept, _ = filters.apply(jobs, cfg.filters)
     assert len(kept) == 3
+
+
+def test_board_roles_are_not_dropped_for_an_old_posting_date(cfg):
+    # Real case: Enterpret's ML Intern (Bengaluru) was posted in May and still open in
+    # December. A Greenhouse/Lever/Ashby board only lists open roles, so its date is no age.
+    old = datetime.now(UTC) - timedelta(days=200)
+    kept, _ = filters.apply([job(source="greenhouse", posted_at=old)], cfg.filters)
+    assert len(kept) == 1
+
+
+def test_old_hn_posts_are_still_dropped(cfg):
+    old = datetime.now(UTC) - timedelta(days=30)
+    kept, dropped = filters.apply([job(source="hn", posted_at=old)], cfg.filters)
+    assert kept == [] and "older" in next(iter(dropped.values()))
+
+
+def test_junior_roles_are_scored_first():
+    now = datetime.now(UTC)
+    jobs = [
+        job(title="AI Engineer", posted_at=now),
+        job(title="Machine Learning Intern", posted_at=now - timedelta(days=200)),
+        job(title="Backend Engineer", posted_at=now - timedelta(days=1)),
+        job(title="New Grad Software Engineer", posted_at=now - timedelta(days=3)),
+    ]
+    order = [j.title for j in filters.scoring_order(jobs)]
+    assert order == [
+        "New Grad Software Engineer",  # junior, newer
+        "Machine Learning Intern",  # junior, older
+        "AI Engineer",
+        "Backend Engineer",
+    ]

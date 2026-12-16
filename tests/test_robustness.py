@@ -77,8 +77,10 @@ def test_roles_scored_before_budget_runs_out_are_picked_later(cfg, profile):
     first = pipeline.run(cfg, profile, store, llm, ch, lambda: (jobs, []), use_critic_model=False)
     assert first["picks"] == 1 and "cap" in first["errors"]
     second = pipeline.run(cfg, profile, store, llm, ch, lambda: ([], []), use_critic_model=False)
-    assert second["picks"] == 1  # B, scored yesterday, is not lost
-    assert {c.text.split(" at ")[1].split()[0] for c in ch.cards} == {"A", "B"}
+    assert second["picks"] == 1  # the other role scored yesterday is not lost
+    # Two different roles reach a card across the two runs (which two depends on scoring
+    # order, newest first since 16 Dec; the point is that none scored is lost).
+    assert len({c.text.split(" at ")[1].split()[0] for c in ch.cards}) == 2
 
 
 def test_null_fit_is_retried_instead_of_crashing(profile):

@@ -90,3 +90,44 @@ def test_lever_falls_back_to_html_when_plain_text_is_empty():
     }
     desc = lever.parse([job], "Mindtickle")[0].description
     assert "About the role" in desc and "Build LLM tools" in desc and "<" not in desc
+
+
+def hn_thread(*texts):
+    return {
+        "children": [{"id": i, "text": t, "created_at_i": 1765000000} for i, t in enumerate(texts)]
+    }
+
+
+def test_hn_skips_people_looking_for_work():
+    # Real first lines from the Dec 2026 thread: candidates posting in the hiring thread.
+    jobs = hn.parse_thread(
+        hn_thread(
+            "SEEKING WORK | Remote (CET / UTC+1) | Async-first<p>Python / Data Engineer",
+            "Location: Costa Rica (UTC-6) Remote: Yes Willing to relocate: No | https://example.dev/",
+            "Acme | AI Engineer | Remote | Full-time<p>We build agents.",
+        )
+    )
+    assert [j.company for j in jobs] == ["Acme"]
+
+
+def test_hn_location_skips_job_type_fields():
+    # "Company | Role | Full-time | Bengaluru" must not make "Full-time" the location.
+    (job,) = hn.parse_thread(hn_thread("Acme | ML Engineer | Full-time | Bengaluru, India"))
+    assert job.location == "Bengaluru, India"
+
+
+def test_hn_location_left_empty_when_only_job_types():
+    (job,) = hn.parse_thread(hn_thread("Acme | ML Engineer | Full-time | $120k + equity"))
+    assert job.location == ""
+
+
+def test_hn_role_and_location_swapped_are_fixed():
+    # Real case (ALBERT, 16 Dec): "Company | Location | Roles | pay".
+    (job,) = hn.parse_thread(
+        hn_thread(
+            "ALBERT | REMOTE, ALMOST ANYWHERE | New grads who've SHIPPED AI features"
+            " (max 2 years out of school) + Principal engineers | senior track up to $750k"
+        )
+    )
+    assert job.location == "REMOTE, ALMOST ANYWHERE"
+    assert job.title.startswith("New grads")

@@ -17,9 +17,15 @@ def _has(text: str, words: list[str]) -> str | None:
     return None
 
 
+# Company job boards list only roles that are still open, and intern roles often stay up for
+# months, so a board's posting date says nothing about whether the role is still available.
+BOARD_SOURCES = {"greenhouse", "lever", "ashby"}
+JUNIOR = re.compile(r"intern|new grad|graduate|fresher|junior|entry|associate|student", re.I)
+
+
 def too_old(job: Job, f: Filters, now: datetime | None = None) -> str | None:
-    if job.posted_at is None:
-        return None  # unknown age: let it through, the scorer still sees it
+    if job.posted_at is None or job.source in BOARD_SOURCES:
+        return None  # unknown age, or a board that only shows open roles: let it through
     now = now or datetime.now(UTC)
     posted = job.posted_at if job.posted_at.tzinfo else job.posted_at.replace(tzinfo=UTC)
     if now - posted > timedelta(days=f.max_age_days):
@@ -53,6 +59,15 @@ def wrong_place(job: Job, f: Filters) -> str | None:
 
 
 RULES = (too_old, wrong_level, off_topic, wrong_place)
+
+
+def scoring_order(jobs: list[Job]) -> list[Job]:
+    """Junior titles first, then newest. Each run scores a capped number of roles, so the ones
+    a student can actually get should be scored before the rest."""
+    newest_first = sorted(
+        jobs, key=lambda j: j.posted_at or datetime.min.replace(tzinfo=UTC), reverse=True
+    )
+    return sorted(newest_first, key=lambda j: not JUNIOR.search(j.title))  # stable sort
 
 
 def apply(jobs: list[Job], f: Filters) -> tuple[list[Job], dict[str, str]]:

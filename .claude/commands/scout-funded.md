@@ -58,6 +58,8 @@ Write a short note following `.claude/skills/outreach-writing/SKILL.md`:
 1. Re-read its `source_url` and confirm the exact address is visible there (in the text, or as a
    visible link), and note the label it sits under. Not visible, or only in metadata: drop it.
 2. Run `dig +short MX <domain>`. No mail server: drop the address and say so.
+   Also drop any address marked `bounced` in `data/tracker.csv`, and say so; use the next
+   address the page shows, or the board's apply form.
 3. In the digest, write: the address, its label in quotes, the source link, "MX ok", and every
    other address that page shows. Flag anything that is not a jobs address (support, sales).
    This checks that the domain takes mail; it cannot prove the mailbox exists. Never test a

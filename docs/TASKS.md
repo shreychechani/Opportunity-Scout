@@ -79,7 +79,7 @@ start by checking each one.
       **What I learned:** a slash command is just a prompt file Claude Code loads at start-up;
       it only exists in sessions started inside this folder, and "weekly" means I run it each
       Monday (or later schedule `claude -p "/scout-funded"` myself).
-- [ ] Run `/scout-funded` for the first time (needs a session started in this folder).
+- [x] Run `/scout-funded` for the first time (16 Dec 2026: 2 drafted, 1 manual watch) (needs a session started in this folder).
 - [x] `uv run scout collect`. Done: roles arrive from every ATS type; fix any adapter that
       errors. Save one real response per ATS into `tests/fixtures/` and make the tests pass on it.
       Known gaps to check: Lever's docs do not list `createdAt`, and Greenhouse's list endpoint
@@ -124,8 +124,8 @@ start by checking each one.
 - [x] ~~Create a Telegram bot~~ **Dropped** (16 Dec 2026): email only. `delivery.channel: email`
       sends `scout run`'s cards to your own address, and `/scout-daily` and `/scout-funded` end
       with `scout email-digest <file>`. Done when the first digest arrives in your inbox.
-- [ ] `uv run scout profile-build --resume resume.pdf --github shreychechani`, then edit the
-      result by hand. Done: 6-10 evidence items with numbers.
+- [x] ~~`scout profile-build`~~ **Not needed** (16 Dec 2026): the profile has 6 evidence items
+      (ev1-ev6) and that is enough. No Ravel wiki item.
 - [ ] Schedule the daily run. Laptop (Linux/macOS, timezone IST):
       `45 6 * * * cd ~/opportunity-scout && ~/.local/bin/uv run scout run >> data/cron.log 2>&1`
       (Windows: Task Scheduler running the same command). Or use

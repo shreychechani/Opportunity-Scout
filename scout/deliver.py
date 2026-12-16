@@ -103,15 +103,25 @@ class EmailDigest:
         for c in self.cards:
             outcomes = MARK_FIRST if c.kind == "first" else MARK_AFTER
             parts.append(f"{c.text}\n\nMark it: uv run scout mark {c.pick_id} {outcomes}")
+        body = ("\n\n" + "=" * 60 + "\n\n").join(parts) + "\n"
+        self._send(f"{n} picks for {date.today().isoformat()}", body)
+        self.cards = []
+
+    def send_document(self, title: str, body: str) -> None:
+        """Email a whole digest file (from /scout-daily or /scout-funded) to yourself, now."""
+        self._send(title, body)
+
+    def _send(self, title: str, body: str) -> None:
         msg = EmailMessage()
         msg["From"] = msg["To"] = self.address
-        msg["Subject"] = f"Scout: {n} picks for {date.today().isoformat()}"
-        msg.set_content(("\n\n" + "=" * 60 + "\n\n").join(parts) + "\n")
+        # The title can come from a file that quotes job postings: keep it to one line, so a
+        # stray newline can never smuggle in a header such as Bcc.
+        msg["Subject"] = "Scout: " + " ".join(title.split())[:150]
+        msg.set_content(body)
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as server:
             server.login(self.address, self.password)
             # to_addrs is spelled out so the envelope can only ever be you, whatever the headers say
             server.send_message(msg, from_addr=self.address, to_addrs=[self.address])
-        self.cards = []
 
 
 class Telegram:

@@ -71,4 +71,7 @@ name came from, and the draft.
 - **Skipped**: company and the reason (round too late, no India/remote angle, not AI/dev
   tools, board had no relevant roles, ...)
 
-Then one line: the path of the digest file. Remind the user that nothing was sent.
+Then email the digest to the user's own address:
+`uv run scout email-digest data/digests/funded-YYYY-MM-DD.md` (if it fails, say so; the file
+is still there). Finish with one line: the path of the digest file, and a reminder that
+nothing was sent to anyone but the user.

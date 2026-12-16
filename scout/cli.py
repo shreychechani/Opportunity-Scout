@@ -341,6 +341,19 @@ def report(days: int = 7) -> None:
     typer.echo(pipeline.weekly_report(Store(cfg.path("db")), days))
 
 
+@app.command("email-digest")
+def email_digest(path: Path) -> None:
+    """Email a digest file (from /scout-daily or /scout-funded) to yourself only."""
+    from scout.deliver import EmailDigest
+
+    load_env()  # GMAIL_ADDRESS and GMAIL_APP_PASSWORD come from .env, like the other keys
+    text = path.read_text(encoding="utf-8")
+    # Subject = the file's first "# " heading, else its name.
+    title = next((ln[2:] for ln in text.splitlines() if ln.startswith("# ")), path.stem)
+    EmailDigest().send_document(title, text)
+    typer.echo(f"Emailed {path} to your own address.")
+
+
 @app.command("eval")
 def eval_cmd(live: bool = typer.Option(False, help="Use the configured model")) -> None:
     """Run the golden-set evaluation in evals/."""

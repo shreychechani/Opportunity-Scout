@@ -117,3 +117,35 @@ def test_only_deliver_py_may_use_smtplib():
 def test_every_channel_can_flush():
     # scout run calls flush() on whatever channel it has; Console must not break.
     deliver.Console().flush()
+
+
+def test_send_document_emails_a_digest_file_to_myself(smtp):
+    # /scout-daily and /scout-funded write digest files; this mails one to you as-is.
+    EmailDigest().send_document("Scout digest, 16 Dec 2026", "## 1. Taskdesk\nHi,\nDraft body")
+    assert len(smtp.instances) == 1
+    msg, from_addr, to_addrs = smtp.instances[0].sent[0]
+    assert to_addrs == [ME] and msg["To"] == ME
+    assert msg["Subject"] == "Scout: Scout digest, 16 Dec 2026"
+    assert "Taskdesk" in msg.get_content() and "Draft body" in msg.get_content()
+
+
+def test_subject_cannot_inject_headers(smtp):
+    # The title comes from a digest file that quotes job postings: one line only, no Bcc.
+    EmailDigest().send_document("Picks\r\nBcc: someone@example.com", "body")
+    msg, _, to_addrs = smtp.instances[0].sent[0]
+    assert to_addrs == [ME]
+    assert msg["Bcc"] is None and "\n" not in msg["Subject"]
+
+
+def test_cli_email_digest_sends_the_file(smtp, tmp_path):
+    from typer.testing import CliRunner
+
+    from scout import cli
+
+    digest = tmp_path / "2026-12-16.md"
+    digest.write_text("# Scout digest, 16 Dec 2026\n\n## 1. Taskdesk\nDraft here\n", "utf-8")
+    result = CliRunner().invoke(cli.app, ["email-digest", str(digest)])
+    assert result.exit_code == 0, result.output
+    msg = smtp.instances[0].sent[0][0]
+    assert msg["Subject"] == "Scout: Scout digest, 16 Dec 2026"
+    assert "Draft here" in msg.get_content()

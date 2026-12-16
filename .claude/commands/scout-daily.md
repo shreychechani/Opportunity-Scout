@@ -28,8 +28,12 @@ Run today's Opportunity Scout loop. Picks wanted: $ARGUMENTS (use 3 if this is b
 7. Append one row per pick to `data/tracker.csv` (create it with the header
    `date,company,title,url,contact,channel,fit,style,status,sent_on,outcome` if missing), with
    status `drafted` and its `style`.
-8. Finish with a 3-line summary: how many roles were seen, scored and picked, and the path of
-   the digest.
+8. Email the digest to the user (their own address only):
+   `uv run scout email-digest data/digests/<today>.md`. If it fails (no Gmail keys yet), say so
+   and go on; the file is still there.
+9. Finish with a 3-line summary: how many roles were seen, scored and picked, and the path of
+   the digest, then what to mark in `data/tracker.csv`.
 
-Never send anything. The user edits and sends each message themselves, then updates
+Never send anything to anyone else: the only email is the digest to the user's own address.
+The user edits and sends each message themselves, then updates
 `data/tracker.csv` (status `sent`, `sent_on` date) or runs `/scout-followups`.

@@ -121,9 +121,9 @@ start by checking each one.
       **on Groq** (`openai/gpt-oss-120b`). Done: numbers written under this task.
       Drafts you send come from Claude Code in this mode, so the Groq draft number checks the
       prompt, not the messages you send.
-- [ ] Create a Telegram bot with @BotFather, get your chat id, put both in `.env`, and set
-      `delivery.channel: telegram`. Done: `uv run scout run` sends a card and a Sent tap is
-      recorded at the next run (or while `uv run scout bot` runs).
+- [x] ~~Create a Telegram bot~~ **Dropped** (16 Dec 2026): email only. `delivery.channel: email`
+      sends `scout run`'s cards to your own address, and `/scout-daily` and `/scout-funded` end
+      with `scout email-digest <file>`. Done when the first digest arrives in your inbox.
 - [ ] `uv run scout profile-build --resume resume.pdf --github shreychechani`, then edit the
       result by hand. Done: 6-10 evidence items with numbers.
 - [ ] Schedule the daily run. Laptop (Linux/macOS, timezone IST):

@@ -116,8 +116,11 @@ start by checking each one.
 
 - [ ] Get an Anthropic API key, set a monthly spend limit in the Console, and put the key in
       `.env`. Done: `uv run scout eval --live` runs.
-- [ ] Tune prompts until `scout eval --live` gives 6/6 score bands and >= 80% drafts passing.
-      Done: numbers written under this task.
+      **Skipped for January** (decided 16 Dec 2026): no paid API this month; Track B is on Groq.
+- [ ] Tune prompts until `scout eval --live` gives 6/6 score bands and >= 80% drafts passing,
+      **on Groq** (`openai/gpt-oss-120b`). Done: numbers written under this task.
+      Drafts you send come from Claude Code in this mode, so the Groq draft number checks the
+      prompt, not the messages you send.
 - [ ] Create a Telegram bot with @BotFather, get your chat id, put both in `.env`, and set
       `delivery.channel: telegram`. Done: `uv run scout run` sends a card and a Sent tap is
       recorded at the next run (or while `uv run scout bot` runs).
@@ -128,6 +131,10 @@ start by checking each one.
       (Windows: Task Scheduler running the same command). Or use
       `.github/workflows/daily.yml` in a **private** repo (check the action versions first).
       Done: 3 mornings in a row without you starting it.
+      Your line (16 Dec 2026; add with `crontab -e` after 3 manual mornings; cron uses the
+      Mac's clock, which must be on IST; a sleeping Mac skips the job, and `/scout-daily`
+      still works later from the inbox file):
+      `45 6 * * * cd /Users/shreychechani/code/opportunity-scout && /Library/Frameworks/Python.framework/Versions/3.14/bin/uv run scout run --no-hn >> data/cron.log 2>&1`
 - [ ] Test the contact finder on 10 real picks. Done: write down how many named the right
       person, and tighten `scout/prompts/contact.md` if fewer than 6 did.
 - [ ] Add 10 golden cases from real roles you judged by hand (5 good fits, 5 bad).

@@ -63,6 +63,16 @@ def test_dry_run_never_writes_to_the_real_database(home):
     assert counts(home).get("picks", 0) == 0 and counts(home).get("jobs", 0) == 0
 
 
+def test_dry_run_in_scoring_only_mode_writes_no_inbox_file(home):
+    # Fake scores in data/inbox/ would be read by /scout-daily as today's real scores.
+    cfg = home.parent / "config.yaml"
+    cfg.write_text(CONFIG + "draft_in_claude_code: true\n")
+    r = CliRunner().invoke(cli.app, ["run", "--dry-run", "--no-hn"])
+    assert r.exit_code == 0, r.output
+    assert "scored roles written" in r.output
+    assert not (home.parent / "inbox").exists()
+
+
 def test_collect_still_saves_to_the_real_database(home):
     r = CliRunner().invoke(cli.app, ["collect"])
     assert r.exit_code == 0, r.output

@@ -7,6 +7,9 @@ max_scored_per_run: 60    # caps model spend per run
 company_cooldown_days: 30 # don't pitch the same company twice in this window
 followup_after_days: 5
 ghost_after_days: 14
+# true on a free model (Groq): `scout run` only scores and writes data/inbox/<date>-scored.json;
+# /scout-daily in Claude Code picks, finds contacts and drafts from it.
+draft_in_claude_code: false
 
 filters:                  # cheap rules, applied before any model call
   max_age_days: 7

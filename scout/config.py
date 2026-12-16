@@ -52,6 +52,10 @@ class Config(BaseModel):
     company_cooldown_days: int = 30
     followup_after_days: int = 5
     ghost_after_days: int = 14
+    # True on a free model (e.g. Groq): the run only collects, filters and scores, and writes
+    # data/inbox/<date>-scored.json. /scout-daily in Claude Code then picks, finds contacts and
+    # drafts, because cold messages are where a weaker model costs replies.
+    draft_in_claude_code: bool = False
     filters: Filters = Field(default_factory=Filters)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     prices_per_million: dict[str, dict[str, float]] = Field(default_factory=dict)

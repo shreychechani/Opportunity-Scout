@@ -10,9 +10,10 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 
 from scout import filters, steps
-from scout.config import Config, load_watchlist
+from scout.config import Config, load_watchlist, root
 from scout.deliver import Card, render
 from scout.llm import LLM, BudgetExceeded
 from scout.models import Contact, Draft, Job, Profile, Score
@@ -54,6 +55,7 @@ def run(
     collect: Collector,
     fetch_page=None,
     use_critic_model: bool = True,
+    inbox_dir: Path | None = None,
 ) -> dict:
     started = now()
     jobs, errors = collect()
@@ -64,6 +66,7 @@ def run(
     candidates = (manual + candidates)[: cfg.max_scored_per_run]
 
     delivered = 0
+    exported = 0
     try:
         for job in candidates:
             try:
@@ -79,6 +82,9 @@ def run(
         # Pick from every recent scored-but-unpicked role, not just today's, so roles scored
         # in a run that hit its budget still get a chance tomorrow.
         recent = store.scored_unpicked(cfg.filters.max_age_days)
+        if cfg.draft_in_claude_code:
+            exported = export_scored(cfg, store, recent, inbox_dir)
+            recent = []  # Claude Code picks and drafts from the file instead
         cooldown = store.companies_picked_since(cfg.company_cooldown_days)
         n = min(cfg.picks_per_day, cfg.max_picks_per_day)
         for rank, (job, s) in enumerate(steps.pick(recent, n, cfg.min_fit, cooldown), 1):
@@ -113,7 +119,38 @@ def run(
         )
         store.log_run(**summary)
     summary["dropped"] = len(dropped)
+    summary["exported"] = exported
     return summary
+
+
+def export_scored(
+    cfg: Config, store: Store, scored: list[tuple[Job, Score]], inbox_dir: Path | None = None
+) -> int:
+    """Write good-enough scored roles to data/inbox/<date>-scored.json for /scout-daily.
+
+    Picks are not made here: Claude Code applies the company cooldown from data/tracker.csv,
+    which is where Track A records what was drafted and sent.
+    """
+    fresh = [
+        (j, s)
+        for j, s in scored
+        if s.fit >= cfg.min_fit and not store.get(f"scored-exported:{j.fingerprint}")
+    ]
+    fresh.sort(key=lambda js: -js[1].fit)
+    out_dir = inbox_dir or root() / "data" / "inbox"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{now().date().isoformat()}-scored.json"
+    # Append to today's file if the run happens twice, so the first run's roles aren't lost.
+    rows = json.loads(out.read_text()) if out.exists() else []
+    rows += [
+        {"fingerprint": j.fingerprint, **j.model_dump(mode="json"), **s.model_dump()}
+        for j, s in fresh
+    ]
+    rows.sort(key=lambda r: -r["fit"])
+    out.write_text(json.dumps(rows, indent=1))
+    for j, _ in fresh:
+        store.set(f"scored-exported:{j.fingerprint}", now().date().isoformat())
+    return len(fresh)
 
 
 def make_first_card(
@@ -198,6 +235,8 @@ def mark_ghosted(cfg: Config, store: Store) -> int:
 
 
 def run_followups(cfg: Config, profile: Profile, store: Store, llm: LLM, channel) -> int:
+    if cfg.draft_in_claude_code:
+        return 0  # /scout-followups drafts these in Claude Code
     count = 0
     for pid in due_followups(cfg, store):
         job = store.pick_job(pid)

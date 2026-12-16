@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -272,6 +273,8 @@ def run(
         pipeline.collect_live(cfg, not no_hn),
         fetch_page=None if dry_run else web.fetch_page,
         use_critic_model=not (dry_run or no_critic_model),
+        # Fake scores in the real data/inbox/ would be read by /scout-daily as real ones.
+        inbox_dir=Path(tempfile.mkdtemp()) if dry_run else None,
     )
     n = pipeline.run_followups(cfg, profile, store, llm, channel)
     typer.echo(
@@ -279,6 +282,12 @@ def run(
         f"scored {summary['candidates']} | picks {summary['picks']} | follow-ups {n} | "
         f"cost ${summary['cost_usd']}"
     )
+    if cfg.draft_in_claude_code:
+        where = "a throwaway folder (dry run)" if dry_run else "data/inbox/ for /scout-daily"
+        typer.echo(
+            f"{summary['exported']} scored roles written to {where} "
+            "(draft_in_claude_code is on: no drafts or follow-ups from this model)."
+        )
     if summary["errors"] != "[]":
         typer.echo(f"errors: {summary['errors']}")
 

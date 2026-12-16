@@ -138,3 +138,30 @@ def test_old_database_without_style_column_still_opens(tmp_path):
     store = Store(path)
     cols = [r[1] for r in store.db.execute("PRAGMA table_info(drafts)")]
     assert "style" in cols
+
+
+def test_scoring_only_hands_scored_roles_to_claude_code(cfg, profile, tmp_path, monkeypatch):
+    """Track B on a free model scores; drafting is left to /scout-daily in Claude Code."""
+    import json
+
+    monkeypatch.setenv("SCOUT_HOME", str(tmp_path))
+    cfg.draft_in_claude_code = True
+    store, llm, ch = Store(":memory:"), FakeLLM(), Capture()
+    jobs = [fresh("A", "AI Engineer Intern"), fresh("B", "ML Engineer")]
+
+    summary = pipeline.run(cfg, profile, store, llm, ch, lambda: (jobs, []), use_critic_model=False)
+
+    assert summary["candidates"] == 2  # both were scored by the model
+    assert summary["picks"] == 0 and ch.cards == []  # no picks, contacts or drafts here
+    out = tmp_path / "data" / "inbox" / f"{summary['started_at'][:10]}-scored.json"
+    rows = json.loads(out.read_text())
+    assert {r["company"] for r in rows} == {"A", "B"}
+    assert all(r["fit"] >= cfg.min_fit for r in rows)
+    assert rows == sorted(rows, key=lambda r: -r["fit"])  # best first
+    assert {"fingerprint", "url", "why_fit", "missing"} <= rows[0].keys()
+
+    # The same roles are not handed over a second time.
+    again = pipeline.run(cfg, profile, store, llm, ch, lambda: (jobs, []), use_critic_model=False)
+    assert again["exported"] == 0
+    # Follow-ups are drafted by /scout-followups in this mode, not by the free model.
+    assert pipeline.run_followups(cfg, profile, store, llm, ch) == 0

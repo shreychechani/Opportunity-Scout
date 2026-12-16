@@ -5,9 +5,12 @@ argument-hint: "[number of picks, default 3]"
 
 Run today's Opportunity Scout loop. Picks wanted: $ARGUMENTS (use 3 if this is blank).
 
-1. Run `uv run python scripts/export_candidates.py` (collects from the watchlist and HN,
-   removes duplicates and applies the hard filters; no model calls). It prints the path of
-   today's inbox file in `data/inbox/`.
+1. If `data/inbox/<today>-scored.json` exists, `scout run` already scored today's roles on
+   the free model (`draft_in_claude_code: true`). Read it: each row has the role, `fit`,
+   `why_fit` and `missing`, best first. Skip to step 3.
+   Otherwise run `uv run python scripts/export_candidates.py` (collects from the watchlist
+   and HN, removes duplicates and applies the hard filters; no model calls). It prints the
+   path of today's inbox file in `data/inbox/`.
 2. Delegate scoring to the **job-scorer** subagent in batches of 20 candidates. Collect all
    scores.
 3. Pick the top roles by fit (minimum 60), at most one per company, skipping any company that

@@ -22,6 +22,15 @@ Run today's Opportunity Scout loop. Picks wanted: $ARGUMENTS (use 3 if this is b
    its style, then **draft-critic**. If the critic fails it,
    send the problems back to outreach-drafter once. If it fails again, keep it but mark
    "needs your edit".
+**Check every email address before it goes in the digest.** For each one:
+1. Re-read its `source_url` and confirm the exact address is visible there (in the text, or as a
+   visible link), and note the label it sits under. Not visible, or only in metadata: drop it.
+2. Run `dig +short MX <domain>`. No mail server: drop the address and say so.
+3. In the digest, write: the address, its label in quotes, the source link, "MX ok", and every
+   other address that page shows. Flag anything that is not a jobs address (support, sales).
+   This checks that the domain takes mail; it cannot prove the mailbox exists. Never test a
+   mailbox by sending to it.
+
 6. Write `data/digests/<today>.md` with one section per pick: role and link, fit score,
    why you fit, what's missing, contact (with source link and confidence), the ask style and
    the draft.

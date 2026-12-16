@@ -225,3 +225,7 @@ Scout is built to prove itself on one person before anyone else uses it.
 ## Status
 
 Personal project, in daily use by its author since December 2026. It is not yet set up for other users: see the roadmap.
+
+## License
+
+No license has been chosen yet, so all rights are reserved: you're welcome to read the code, but not to reuse it. A license will be picked after the January trial.

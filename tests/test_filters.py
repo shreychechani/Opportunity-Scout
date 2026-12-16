@@ -48,3 +48,20 @@ def test_keyword_needs_word_boundary(cfg):
     j = job(title="Retail detail mail clerk", description="paperwork")
     _, dropped = filters.apply([j], cfg.filters)
     assert dropped
+
+
+def test_remote_inside_one_other_country_is_dropped(cfg):
+    # Real case, 16 Dec 2026: ElevenLabs "remote" roles that "can be executed in any location
+    # in Poland" were flagged remote=True with location "Poland" and reached the picks.
+    kept, dropped = filters.apply([job(location="Poland", remote=True)], cfg.filters)
+    assert kept == [] and "Poland" in next(iter(dropped.values()))
+
+
+def test_remote_with_an_allowed_or_missing_location_passes(cfg):
+    jobs = [
+        job(title="AI Engineer A", location="Remote", remote=True),
+        job(title="AI Engineer B", location="REMOTE (US or anywhere)", remote=True),
+        job(title="AI Engineer C", location="", remote=True),
+    ]
+    kept, _ = filters.apply(jobs, cfg.filters)
+    assert len(kept) == 3

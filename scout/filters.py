@@ -43,10 +43,12 @@ def off_topic(job: Job, f: Filters) -> str | None:
 def wrong_place(job: Job, f: Filters) -> str | None:
     if not f.require_location_match or not f.locations_allow:
         return None
-    if job.remote or _has(job.location, f.locations_allow):
+    if _has(job.location, f.locations_allow):
         return None
     if not job.location:
-        return None  # many HN posts omit it; the scorer decides
+        return None  # many HN posts omit it (or say only "remote"); the scorer decides
+    # The remote flag alone is not enough: boards mark "remote within Poland" or "remote, US
+    # only" as remote too, with the country in the location. A named place must be allowed.
     return f"location '{job.location}'"
 
 

@@ -13,7 +13,7 @@
 [![Never sends for you](https://img.shields.io/badge/outreach-drafts%20only-informational)](#guardrails)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
-[How it works](#how-it-works) · [Quick start](#quick-start) · [Daily use](#daily-use) · [Guardrails](#guardrails) · [Evaluation](#evaluation) · [Roadmap](#roadmap)
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Use it yourself](#use-it-yourself) · [Daily use](#daily-use) · [Guardrails](#guardrails) · [Evaluation](#evaluation) · [Roadmap](#roadmap)
 
 </div>
 
@@ -81,7 +81,7 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ```bash
 git clone https://github.com/shreychechani/Opportunity-Scout.git
 cd Opportunity-Scout
-uv sync --extra openai          # the extra is only needed for OpenAI-compatible providers
+uv sync --all-extras            # includes the client for OpenAI-compatible providers (Groq)
 uv run pytest -q                # every test runs offline: saved fixtures and a fake model
 
 uv run scout init               # creates data/config.yaml, profile.yaml, watchlist.csv and .env
@@ -122,6 +122,70 @@ GMAIL_APP_PASSWORD=...         # a Gmail app password (needs 2-Step Verification
 ```
 
 For the hybrid setup, set `provider: openai_compat`, `openai_base_url: https://api.groq.com/openai/v1`, `openai_model: openai/gpt-oss-120b`, `draft_in_claude_code: true` and `delivery.channel: email` in `data/config.yaml`.
+
+## Use it yourself
+
+Scout is a single-user tool: you run your own copy, with your own profile, keys and data. Nothing is shared between copies, and your `data/` folder (profile, tracker, database, digests) is in `.gitignore`, so it never leaves your laptop.
+
+**1. Fork, clone and check it runs** (about 5 minutes)
+
+Fork this repo on GitHub (the **Fork** button), then:
+
+```bash
+git clone https://github.com/<your-username>/Opportunity-Scout.git
+cd Opportunity-Scout
+uv sync --all-extras            # use --all-extras: a plain `uv sync` drops the Groq client
+uv run pytest -q                # all offline; if this passes, your setup works
+uv run scout init               # copies the example config, profile and watchlist into data/
+```
+
+**2. Replace the profile with yours** (30-60 minutes, the step that matters most)
+
+`data/profile.yaml` starts as a copy of the author's real profile, as an example of the level of detail that works. Replace every line of it with your own. For a first draft from your resume and GitHub (needs a model key, step 5):
+
+```bash
+uv run scout profile-build --resume resume.pdf --github <your-username>
+```
+
+It keeps your old file as `profile.yaml.bak`. Then go through the result line by line and fix anything that isn't exactly true:
+
+- `name`, `headline`, `links`, `skills`, and `targets` (roles, locations, start month).
+- **Evidence:** 4-6 things you built or did. Each one needs a `proof` line a stranger could check, ideally with a number and a link ("cut 60 warnings to 7, all real bugs", not "worked on static analysis").
+- Mark team projects as team work; drafts will then say "we".
+
+Scores, the "why you fit" line and every draft come from this file. The critic rejects any claim that isn't in it, so a thin profile gives you thin messages.
+
+**3. Set where you want to work**
+
+In `data/config.yaml`, change `filters.locations_allow` to your cities or countries (the example is set for India and remote). Leave `remote` in if you want remote roles.
+
+**4. Build your watchlist**
+
+`data/watchlist.csv` starts with the author's ~80 AI and dev-tool companies. Keep the ones you like, delete the rest, and add your own:
+
+```bash
+uv run scout watch add https://jobs.lever.co/<company>
+```
+
+Only Greenhouse, Lever and Ashby boards are supported. A company on another job board can't go on the watchlist, but `scout add <url>` still adds a single role from it.
+
+**5. Choose how to run it** (see [Three ways to run it](#three-ways-to-run-it))
+
+- **Free:** a free [Groq](https://console.groq.com/) key scores the roles, and Claude Code drafts the messages. The free tier scores about 25-50 roles a day; when it runs out, the run stops and keeps what it has scored.
+- **Claude Code only:** no API key needed at all.
+- **App only:** an Anthropic key (about $1-3 a month).
+
+Put the keys you use in `.env` (see [Quick start](#quick-start), step 4) and try a dry run first: `uv run scout run --dry-run --no-hn`.
+
+**6. Your first morning:** follow [Daily use](#daily-use) below.
+
+**What's set up for the author, not for you:**
+
+- `/scout-funded` looks for Indian funding news and India-or-remote roles. Edit `.claude/commands/scout-funded.md` if you're elsewhere.
+- The calibration examples in `.claude/skills/fit-scoring/SKILL.md` describe an AI-engineering student. They still work for other software roles; rewrite them if you target something quite different.
+- The golden set in `evals/` was judged against the author's profile. Add your own cases as you go.
+
+**Keeping your fork up to date:** click **Sync fork** on GitHub, then `git pull`. Your personal files are in `data/` and aren't tracked, so updates never overwrite them.
 
 ## Daily use
 
@@ -225,7 +289,7 @@ Scout is built to prove itself on one person before anyone else uses it.
 
 ## Status
 
-Personal project, in daily use by its author since December 2026. It is not yet set up for other users: see the roadmap.
+Personal project, in daily use by its author since December 2026. Anyone can run their own copy today (see [Use it yourself](#use-it-yourself)). A shared, multi-user version is on the roadmap, after Gate 1.
 
 ## License
 

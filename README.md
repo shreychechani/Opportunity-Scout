@@ -228,4 +228,4 @@ Personal project, in daily use by its author since December 2026. It is not yet 
 
 ## License
 
-No license has been chosen yet, so all rights are reserved: you're welcome to read the code, but not to reuse it. A license will be picked after the January trial.
+MIT: see [LICENSE](LICENSE). You may use, change and share the code freely; keep the copyright notice.

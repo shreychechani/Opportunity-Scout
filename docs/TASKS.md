@@ -137,6 +137,9 @@ start by checking each one.
       `45 6 * * * cd /Users/shreychechani/code/opportunity-scout && /Library/Frameworks/Python.framework/Versions/3.14/bin/uv run scout run --no-hn >> data/cron.log 2>&1`
 - [ ] Test the contact finder on 10 real picks. Done: write down how many named the right
       person, and tighten `scout/prompts/contact.md` if fewer than 6 did.
+      Progress (4/10): 16 Dec Taskdesk (hiring inboxes, right); 17 Dec Enterpret, Wayground,
+      Hevo (no public hiring email; all three correctly fell back to the apply form, refused
+      a press inbox, and flagged Hevo's careers@ text whose link opens marketing@).
 - [ ] Add 10 golden cases from real roles you judged by hand (5 good fits, 5 bad).
 - [x] Add a `style` tag to drafts (for example `demo-ask` vs `question-ask`) and show it in
       the weekly report, so January can compare two message styles.

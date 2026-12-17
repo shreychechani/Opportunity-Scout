@@ -70,11 +70,26 @@ def test_honours_retry_after_header():
     assert sleeps == [7.0]
 
 
-def test_gives_up_after_max_attempts_and_reraises():
+def test_gives_up_after_max_attempts_as_quota_exhausted():
+    # Raised as a BudgetExceeded so the run stops scoring instead of repeating ~4 min of
+    # retries on every remaining role (17 Dec: the run sat idle for 25 min this way).
+    from scout.llm import BudgetExceeded, QuotaExhausted
+
     llm, sleeps = make([rate_limit()] * 3, max_attempts=3)
-    with pytest.raises(openai.RateLimitError):
+    with pytest.raises(QuotaExhausted) as exc:
         call(llm)
+    assert isinstance(exc.value, BudgetExceeded)
     assert llm.client.calls == 3 and len(sleeps) == 2  # no pointless sleep after the last try
+
+
+def test_retry_after_beyond_the_cap_stops_at_once():
+    # A daily quota says "come back in hours": waiting 60s and asking again cannot help.
+    from scout.llm import QuotaExhausted
+
+    llm, sleeps = make([rate_limit(retry_after="3600"), ok_reply()])
+    with pytest.raises(QuotaExhausted, match="3600"):
+        call(llm)
+    assert llm.client.calls == 1 and sleeps == []
 
 
 def test_other_errors_are_not_retried():

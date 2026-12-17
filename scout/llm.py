@@ -22,6 +22,14 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class QuotaExhausted(BudgetExceeded):
+    """The provider's rate limit will not lift soon (e.g. a free tier's daily quota).
+
+    A BudgetExceeded, so the pipeline stops scoring and keeps what it has, instead of
+    spending minutes of retries on every remaining role.
+    """
+
+
 class BadModelOutput(ValueError):
     """The model answered, but not with usable JSON. Worth one retry, like a schema error."""
 
@@ -187,17 +195,29 @@ class OpenAICompatLLM:
             try:
                 return self.client.chat.completions.create(**kw)
             except RateLimitError as e:
+                wait = self._server_wait(e)
+                if wait is not None and wait > self.MAX_WAIT_S:
+                    raise QuotaExhausted(
+                        f"rate limit: provider says retry in {wait:.0f}s; stopping this run"
+                    ) from e
                 if attempt == self.max_attempts:
-                    raise
+                    raise QuotaExhausted(
+                        f"rate limit: still limited after {attempt} tries; stopping this run"
+                    ) from e
                 self.sleep(self._wait_seconds(e, attempt))
         raise AssertionError("unreachable")
 
-    def _wait_seconds(self, err: Exception, attempt: int) -> float:
+    @staticmethod
+    def _server_wait(err: Exception) -> float | None:
+        """The Retry-After header in seconds, or None when the server gave no hint."""
         headers = getattr(getattr(err, "response", None), "headers", {}) or {}
         try:
-            server_says = float(headers.get("retry-after", ""))
+            return float(headers.get("retry-after", ""))
         except ValueError:
-            server_says = None
+            return None
+
+    def _wait_seconds(self, err: Exception, attempt: int) -> float:
+        server_says = self._server_wait(err)
         # 2s, 4s, 8s ... when the server gives no hint; never more than MAX_WAIT_S.
         wait = server_says if server_says is not None else 2.0**attempt
         return min(wait, self.MAX_WAIT_S)

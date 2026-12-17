@@ -11,6 +11,7 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64)](https://docs.astral.sh/ruff/)
 [![Offline tests](https://img.shields.io/badge/tests-offline%2C%20no%20keys-2EA44F)](#development)
 [![Never sends for you](https://img.shields.io/badge/outreach-drafts%20only-informational)](#guardrails)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Daily use](#daily-use) · [Guardrails](#guardrails) · [Evaluation](#evaluation) · [Roadmap](#roadmap)
 
